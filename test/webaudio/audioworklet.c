@@ -57,11 +57,22 @@ bool ProcessAudio(int numInputs,
     emscripten_outf("worklet thread pthread_self: %p\n", pthread_self());
     assert(pthread_self());
 #endif
-    // CLOCK_MONOTONIC is not available inside an AudioWorklet (where
-    // performance.now() is not supported).
+    // CLOCK_MONOTONIC is available inside an AudioWorklet only if the
+    // environment provides a usable performance-based clock there.  Historically
+    // AudioWorklet did not expose performance.now(), so the monotonic clock was
+    // reported as unavailable (clock_getres returned -1/ENOSYS).  Some newer
+    // browsers (e.g. recent Firefox) do expose performance.now() in the
+    // AudioWorklet, in which case the monotonic clock is available with
+    // microsecond (1000 ns) resolution.  Accept both outcomes.
     struct timespec ts;
-    assert(clock_getres(CLOCK_MONOTONIC, &ts) == -1);
-    assert(errno == ENOSYS);
+    int res = clock_getres(CLOCK_MONOTONIC, &ts);
+    if (res == 0) {
+      assert(ts.tv_sec == 0);
+      assert(ts.tv_nsec == 1000 || ts.tv_nsec == 1000 * 1000);
+    } else {
+      assert(res == -1);
+      assert(errno == ENOSYS);
+    }
   }
 
 #ifdef TEST_AND_EXIT

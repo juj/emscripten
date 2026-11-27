@@ -1447,6 +1447,12 @@ addToLibrary({
     // (https://github.com/WebAudio/web-audio-api/issues/2527), so if building
     // with
     // Audio Worklets enabled, do a dynamic check for its presence.
+    // Note: some newer browsers (e.g. recent Firefox) do expose
+    // performance.now() there, but not performance.timeOrigin(); in that case
+    // the postset code in libaudioworklet_timeorigin.js (which runs right
+    // after this snippet) initializes performance.timeOrigin to 0 and
+    // re-initializes _emscripten_get_now(), so the performance-based clock
+    // remains usable instead of degenerating to NaN.
     if (globalThis.performance?.now) {
 #if PTHREADS
       const {timeOrigin} = performance;

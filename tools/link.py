@@ -1563,7 +1563,13 @@ def phase_linker_setup(linker_args):  # ruff: ignore[complex-structure, too-many
 
   if settings.AUDIO_WORKLET:
     add_system_js_lib('libwebaudio.js')
-    settings.DEFAULT_LIBRARY_FUNCS_TO_INCLUDE += ['$getWasmTableEntry', '$STACK_ALIGN']
+    # Initialize performance.timeOrigin to 0 at script startup in the
+    # AudioWorklet scope (see libaudioworklet_timeorigin.js): some browsers
+    # (e.g. recent Firefox) expose performance.now() there but not
+    # performance.timeOrigin(), which would otherwise make the pthreads
+    # performance-based clock degenerate to NaN.
+    add_system_js_lib('libaudioworklet_timeorigin.js')
+    settings.DEFAULT_LIBRARY_FUNCS_TO_INCLUDE += ['$getWasmTableEntry', '$STACK_ALIGN', '$initializeAudioWorkletTimeOrigin']
 
   if not settings.MINIMAL_RUNTIME:
     if 'preRun' in settings.INCOMING_MODULE_JS_API:
