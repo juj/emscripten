@@ -1,7 +1,7 @@
 {
   "a.out.js": 268464,
-  "a.out.nodebug.wasm": 535582,
-  "total": 804046,
+  "a.out.nodebug.wasm": 535778,
+  "total": 804242,
   "sent": [
     "IMG_Init",
     "IMG_Load",
@@ -2101,6 +2101,7 @@
     "_pthread_cleanup_pop",
     "_pthread_cleanup_push",
     "_sbrk64",
+    "_sbrk_grow",
     "_webgl1_match_ext_proc_address_without_suffix",
     "_webgl2_match_ext_proc_address_without_suffix",
     "a64l",
@@ -3771,6 +3772,7 @@
     "$_pthread_cleanup_pop",
     "$_pthread_cleanup_push",
     "$_sbrk64",
+    "$_sbrk_grow",
     "$_webgl1_match_ext_proc_address_without_suffix",
     "$_webgl2_match_ext_proc_address_without_suffix",
     "$a64l",

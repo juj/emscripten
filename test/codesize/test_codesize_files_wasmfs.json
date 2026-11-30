@@ -2,9 +2,9 @@
   "a.out.js": 5039,
   "a.out.js.gz": 2447,
   "a.out.nodebug.wasm": 50479,
-  "a.out.nodebug.wasm.gz": 17794,
+  "a.out.nodebug.wasm.gz": 17795,
   "total": 55518,
-  "total_gz": 20241,
+  "total_gz": 20242,
   "sent": [
     "a (emscripten_date_now)",
     "b (emscripten_err)",
@@ -162,13 +162,13 @@
     "$__lock",
     "$__pthread_mutex_lock",
     "$__wasm_call_ctors",
+    "$_sbrk_grow",
     "$abort",
     "$dummy",
     "$fflush",
     "$main",
     "$memcmp",
     "$pthread_mutex_init",
-    "$sbrk",
     "$strlen"
   ]
 }

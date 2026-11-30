@@ -45,6 +45,12 @@ See docs/process.md for more on how version tagging works.
   default, but if it is explicitly disabled, the runtime is now kept alive
   after `main()` returns. `emrun` then captures `stdout` and `stderr` as
   before, but the page does not report an exit code to it. (#28407)
+- `sbrk()` now treats its argument as signed in 32-bit builds as well, as it
+  already did in 64-bit builds, so a negative argument lowers the program
+  break. Previously the argument was treated as unsigned in 32-bit builds, in
+  which case `sbrk()` (and `brk()`) could not lower the break at all. As a
+  result a single call to `sbrk()` can no longer grow the break by 2GB or more
+  in a 32-bit build. `malloc()` is not affected. (#25138)
 
 7.0.1 - 11/21/26
 ----------------

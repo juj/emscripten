@@ -87,24 +87,17 @@ void *_sbrk64(int64_t increment) {
   }
 }
 
-void *sbrk(intptr_t increment_) {
-#if defined(__wasm64__) // TODO || !defined(wasm2gb)
-  // In the correct https://linux.die.net/man/2/sbrk spec, sbrk() parameter is
-  // intended to be treated as signed, meaning that it is not possible in a
-  // 32-bit program to sbrk alloc (or dealloc) more than 2GB of memory at once.
+void *sbrk(intptr_t increment) {
+  // The increment is signed, so in a 32-bit build a single call to sbrk()
+  // cannot grow or shrink the break by 2GB or more. Use _sbrk64() or
+  // _sbrk_grow() for that.
+  return _sbrk64(increment);
+}
 
-  // Treat sbrk() parameter as signed.
-  return _sbrk64((int64_t)increment_);
-#else
-  // BUG: Currently the Emscripten test suite codifies expectations that sbrk()
-  // values passed to this function are to be treated as unsigned, which means
-  // that in 2GB and 4GB build modes, it is not possible to shrink memory.
-  // To satisfy that mode, treat sbrk() parameters in 32-bit builds as unsigned.
-  // https://github.com/emscripten-core/emscripten/issues/25138
-
-  // Treat sbrk() parameter as unsigned.
-  return _sbrk64((int64_t)(uintptr_t)increment_);
-#endif
+// Grows the break by an unsigned amount, which unlike with sbrk() can be 2GB
+// or more in a 32-bit build. Used by dlmalloc, which only ever grows the break.
+void *_sbrk_grow(size_t increment) {
+  return _sbrk64((int64_t)increment);
 }
 
 int brk(void* ptr) {
@@ -116,7 +109,7 @@ int brk(void* ptr) {
   abort();
 #else
   uintptr_t last = (uintptr_t)sbrk(0);
-  if (sbrk((uintptr_t)ptr - last) == (void*)-1) {
+  if (_sbrk64((int64_t)(uintptr_t)ptr - (int64_t)last) == (void*)-1) {
     return -1;
   }
   return 0;

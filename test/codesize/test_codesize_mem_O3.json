@@ -18,7 +18,7 @@
   ],
   "funcs": [
     "$_emscripten_stack_alloc",
-    "$main",
-    "$sbrk"
+    "$_sbrk_grow",
+    "$main"
   ]
 }

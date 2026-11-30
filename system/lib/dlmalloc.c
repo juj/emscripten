@@ -6,7 +6,13 @@
 #define DLMALLOC_EXPORT static
 /* mmap uses malloc, so malloc can't use mmap */
 #define HAVE_MMAP 0
-/* Emscripten's sbrk can interpret unsigned values greater than (MAX_SIZE_T / 2U) (2GB) correctly */
+/* Acquire memory with _sbrk_grow(), which takes an unsigned increment. sbrk()
+   takes a signed increment, so in a 32-bit build it cannot be used to request
+   2GB or more at once. */
+#include <stddef.h>
+void *_sbrk_grow(size_t increment);
+#define MORECORE _sbrk_grow
+/* The increments passed to MORECORE can be greater than (MAX_SIZE_T / 2U) (2GB) */
 #define UNSIGNED_MORECORE 1
 /* we can only grow the heap up anyhow, so don't try to trim */
 #define MORECORE_CANNOT_TRIM 1

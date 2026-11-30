@@ -89,5 +89,17 @@ int main() {
       assert(data[i][j] == (uint8_t)i);
   }
   printf("brk at end: %p.\n", sbrk(0));
+
+  // The break can also be lowered.
+#define SHRINK 65536
+#if TEST_BRK
+  int failed = brk((void*)(dynamicTop - SHRINK));
+  assert(!failed);
+#else
+  uintptr_t prev = (uintptr_t)sbrk(-SHRINK);
+  assert(prev == dynamicTop);
+#endif
+  assert((uintptr_t)sbrk(0) == dynamicTop - SHRINK);
+
   printf("done\n");
 }

@@ -14,7 +14,7 @@
   ],
   "funcs": [
     "$__wasm_call_ctors",
-    "$foo",
-    "$sbrk"
+    "$_sbrk_grow",
+    "$foo"
   ]
 }

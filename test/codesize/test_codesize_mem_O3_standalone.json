@@ -20,7 +20,7 @@
     "memory"
   ],
   "funcs": [
-    "$_start",
-    "$sbrk"
+    "$_sbrk_grow",
+    "$_start"
   ]
 }

@@ -16,8 +16,8 @@
     "memory"
   ],
   "funcs": [
+    "$_sbrk_grow",
     "$_start",
-    "$close_file",
-    "$sbrk"
+    "$close_file"
   ]
 }
