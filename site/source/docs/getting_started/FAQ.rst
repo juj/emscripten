@@ -458,10 +458,6 @@ function with :c:type:`EMSCRIPTEN_KEEPALIVE`: ::
     build the same source in multiple ways and change what is exported, then
     managing exports on the command line is easier.
 
-  - Running *emcc* with ``-sLINKABLE`` will also disable link-time
-    optimizations and dead code elimination. This is not recommended as it makes
-    the code larger and less optimized.
-
 Another possible cause of missing code is improper linking of ``.a`` files. The
 ``.a`` files link only the internal object files needed by previous files on the
 command line, so the order of files matters, and this can be surprising. If you
