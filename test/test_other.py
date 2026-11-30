@@ -14408,6 +14408,13 @@ int main() {
   def test_wasm_worker_terminate(self):
     self.do_runf('wasm_worker/terminate_wasm_worker.c', cflags=['-sWASM_WORKERS'])
 
+  # Tests that Wasm Workers work without a system allocator. The main thread
+  # TLS block is allocated with sbrk(), which must be linked in even under
+  # -sMALLOC=none.
+  @also_with_minimal_runtime
+  def test_wasm_worker_malloc_none(self):
+    self.do_runf('wasm_worker/malloc_none_wasm_worker.c', 'done\n', cflags=['-sWASM_WORKERS', '-sMALLOC=none'])
+
   def test_wasm_worker_dbg(self):
     self.do_runf_out_file('wasm_worker/test_wasm_worker_dbg.c', cflags=['-sWASM_WORKERS'])
 

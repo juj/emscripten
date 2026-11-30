@@ -1956,6 +1956,50 @@ class libmimalloc(MTLibrary):
     return super().can_use() and settings.MALLOC == 'mimalloc'
 
 
+class libsbrk(MTLibrary):
+  """Standalone sbrk() for `-sMALLOC=none` builds.
+
+  sbrk.c is normally built into libmalloc and libmimalloc, neither of which is
+  linked under `-sMALLOC=none`. Parts of the runtime other than the system
+  allocator depend on it too (Wasm Workers, SAFE_HEAP, the memory profiler), as
+  do user-provided allocators, so provide it on its own in that mode.
+  """
+
+  name = 'libsbrk'
+  src_dir = 'system/lib/libc'
+  src_files = ['sbrk.c']
+  # Programs that bring their own allocator may bring their own sbrk() as well,
+  # so only link this in on demand.
+  never_force = True
+
+  def __init__(self, **kwargs):
+    self.is_tracing = kwargs.pop('is_tracing')
+    super().__init__(**kwargs)
+
+  def get_cflags(self):
+    cflags = super().get_cflags()
+    if self.is_tracing:
+      cflags += ['--tracing']
+    return cflags
+
+  def get_base_name(self):
+    name = super().get_base_name()
+    if self.is_tracing:
+      name += '-tracing'
+    return name
+
+  def can_use(self):
+    return super().can_use() and settings.MALLOC == 'none'
+
+  @classmethod
+  def vary_on(cls):
+    return super().vary_on() + ['is_tracing']
+
+  @classmethod
+  def get_default_variation(cls, **kwargs):
+    return super().get_default_variation(is_tracing=settings.EMSCRIPTEN_TRACING, **kwargs)
+
+
 class libal(Library):
   name = 'libal'
 
@@ -2499,7 +2543,9 @@ def get_libs_to_link():
       if settings.USE_ASAN:
         # See https://github.com/emscripten-core/emscripten/issues/23288#issuecomment-2571648258
         utils.exit_with_error('mimalloc is not compatible with -fsanitize=address')
-    elif settings.MALLOC != 'none':
+    elif settings.MALLOC == 'none':
+      add_library('libsbrk')
+    else:
       add_library('libmalloc')
   add_library('libemcc')
   add_library('libclang_rt.builtins')
