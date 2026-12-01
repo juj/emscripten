@@ -14625,6 +14625,23 @@ int main() {
     # With EXIT_RUNTIME we expect to see the dtor running.
     self.do_runf('other/test_lto_atexit.c', 'main done\nmy_dtor\n', cflags=['-flto', '-sEXIT_RUNTIME'])
 
+  @parameterized({
+    '': ([],),
+    'O2': (['-O2'],),
+    'thin': (['-flto=thin'],),
+    'emmalloc': (['-sMALLOC=emmalloc'],),
+    'emmalloc_O2': (['-sMALLOC=emmalloc', '-O2'],),
+    'mimalloc': (['-sMALLOC=mimalloc', '-sALLOW_MEMORY_GROWTH'],),
+    'mimalloc_O2': (['-sMALLOC=mimalloc', '-sALLOW_MEMORY_GROWTH', '-O2'],),
+  })
+  def test_lto_js_malloc_dep(self, args):
+    # Test that LTO linking works when the only reference to the malloc library
+    # comes from the native dependencies of a JS library function.  The malloc
+    # library is never compiled as LTO, but it depends on parts of libc that
+    # are, so it needs to be added to the link before LTO runs.
+    # See https://github.com/emscripten-core/emscripten/issues/25015
+    self.do_runf('other/test_lto_js_malloc_dep.c', 'hello from JS\n', cflags=['-flto'] + args)
+
   @crossplatform
   def test_prejs_unicode(self):
     create_file('script.js', r'''

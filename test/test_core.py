@@ -1903,8 +1903,6 @@ int main() {
     self.do_runf('test_emscripten_get_now.c', 'Timer resolution is good')
 
   def test_emscripten_get_compiler_setting(self):
-    if not self.is_optimizing() and ('-flto' in self.cflags or '-flto=thin' in self.cflags):
-      self.skipTest('https://github.com/emscripten-core/emscripten/issues/25015')
     self.do_core_test('emscripten_get_compiler_setting.c', cflags=['-sRETAIN_COMPILER_SETTINGS'])
 
   def test_emscripten_get_compiler_setting_error(self):
@@ -2722,9 +2720,6 @@ The current type of b is: 9
 
   @no_modularize_instance('uses global Module object')
   def test_pthread_run_script(self):
-    if not self.is_optimizing() and ('-flto' in self.cflags or '-flto=thin' in self.cflags):
-      self.skipTest('https://github.com/emscripten-core/emscripten/issues/25015')
-
     copy_asset('pthread/foo.js')
     self.do_runf('pthread/test_pthread_run_script.c')
 
@@ -8933,9 +8928,6 @@ NODEFS is no longer included by default; build with -lnodefs.js
   @no_wasm2js('wasm2js does not support PROXY_TO_PTHREAD (custom section support)')
   @no_bun('https://github.com/emscripten-core/emscripten/issues/26197')
   def test_return_address(self):
-    if not self.is_optimizing() and ('-flto' in self.cflags or '-flto=thin' in self.cflags):
-      self.skipTest('https://github.com/emscripten-core/emscripten/issues/25015')
-
     self.do_runf('core/test_return_address.c', 'passed', cflags=['-g'])
 
   @no_wasm2js('TODO: sanitizers in wasm2js')
