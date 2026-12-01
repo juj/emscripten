@@ -9,6 +9,7 @@ General purpose and low-level helpers belong instead in utils.py.
 """
 
 import atexit
+import json
 import logging
 import os
 import re
@@ -220,8 +221,78 @@ def run_js_tool(filename, jsargs=[], node_args=[], **kw):  # ruff: ignore[mutabl
   return check_call(command, **kw).stdout
 
 
+def _read_npm_bin_entry(pkg_dir, name):
+  """Return the JS entry point the bin named `name` refers to, as declared in the
+  `bin` field of the package at `pkg_dir` (an absolute path).
+
+  Returns None if the package does not declare a bin named `name`.
+  """
+  pkg_json = os.path.join(pkg_dir, 'package.json')
+  if not os.path.isfile(pkg_json):
+    return None
+  try:
+    with open(pkg_json, encoding='utf-8') as f:
+      bin_field = json.load(f).get('bin')
+  except (OSError, ValueError):
+    return None
+  if isinstance(bin_field, str):
+    # In the string form, the bin is named after the package.
+    if name != os.path.basename(pkg_dir):
+      return None
+    entry = bin_field
+  elif isinstance(bin_field, dict):
+    entry = bin_field.get(name)
+    if entry is None:
+      return None
+  else:
+    return None
+  return os.path.normpath(os.path.join(pkg_dir, entry))
+
+
+def get_npm_bin_entry(name):
+  """Return the path of the JS entry point of the npm bin `name`, or None if it cannot be
+  resolved.
+
+  This is needed on Windows: npm's generated .cmd shims in node_modules/.bin contain an
+  unquoted `SET dp0=%~dp0` line, which breaks when Emscripten is installed at a path
+  containing characters such as '&': cmd.exe cuts the path at the '&' and runs the rest as
+  a command (see issue #17817). So instead of invoking the shim, we resolve the tool's JS
+  entry point and run it directly with node, as on other platforms.
+  """
+  # The bin name is usually the same as the package name.
+  entry = _read_npm_bin_entry(path_from_root('node_modules', name), name)
+  if entry:
+    return entry
+  # But not always (e.g. `tsc` is the bin of the `typescript` package), so scan
+  # node_modules for a package that declares that bin.
+  node_modules = path_from_root('node_modules')
+  if not os.path.isdir(node_modules):
+    return None
+  for pkg_name in sorted(os.listdir(node_modules)):
+    pkg_dir = os.path.join(node_modules, pkg_name)
+    if not os.path.isdir(pkg_dir):
+      continue
+    if pkg_name.startswith('@'):
+      # Scoped packages: look one level deeper.
+      pkg_dirs = [d for d in os.listdir(pkg_dir) if os.path.isdir(os.path.join(pkg_dir, d))]
+      subdirs = [os.path.join(pkg_dir, d) for d in pkg_dirs]
+    else:
+      subdirs = [pkg_dir]
+    for sub in subdirs:
+      entry = _read_npm_bin_entry(sub, name)
+      if entry:
+        return entry
+  return None
+
+
 def get_npm_cmd(name, missing_ok=False):
   if utils.WINDOWS:
+    # Do not run npm's .cmd shims: they contain an unquoted `SET dp0=%~dp0` which breaks
+    # in cmd.exe when Emscripten's path contains characters such as '&' (see issue
+    # #17817).  Run the tool's JS entry point with node directly, as on other platforms.
+    entry = get_npm_bin_entry(name)
+    if entry and os.path.exists(entry):
+      return [*config.NODE_JS, entry]
     cmd = [path_from_root('node_modules/.bin', name + '.cmd')]
   else:
     cmd = [*config.NODE_JS, path_from_root('node_modules/.bin', name)]

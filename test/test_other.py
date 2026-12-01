@@ -119,6 +119,7 @@ from tools.utils import (
   MACOS,
   WINDOWS,
   delete_file,
+  path_from_root,
   read_binary,
   read_file,
   write_binary,
@@ -13790,6 +13791,23 @@ void foo() {}
     self.assertContained('closure compiler', err)
     self.assertContained(sys.executable, err)
     self.assertContained('not execute properly!', err)
+
+  def test_npm_bin_entry_points(self):
+    # emcc invokes several npm tools (closure, tsc, html-minifier-terser, ...). On Windows
+    # the .cmd shims that npm generates for them cannot be run when Emscripten's path
+    # contains characters like '&': the shim has an unquoted `SET dp0=%~dp0` line, and
+    # cmd.exe cuts the path at the '&' and executes the rest as a command (issue #17817).
+    # Instead we resolve the tools' JS entry points from their package.json files and run
+    # them with node directly, as on other platforms. Make sure the resolution works for
+    # the tools we use.
+    for name in ('google-closure-compiler', 'html-minifier-terser', 'tsc', 'terser', 'es-check'):
+      entry = shared.get_npm_bin_entry(name)
+      self.assertTrue(entry, f'could not resolve npm bin {name}')
+      self.assertTrue(entry.startswith(path_from_root('node_modules') + os.sep),
+                      f'unexpected npm entry point for {name}: {entry}')
+      self.assertTrue(os.path.isfile(entry), f'npm entry point for {name} does not exist: {entry}')
+    # Sanity check that a resolved entry point can actually be run via node.
+    self.run_process(shared.get_npm_cmd('es-check') + ['--version'], env=shared.env_with_node_in_path())
 
   def test_default_pthread_stack_size(self):
     self.do_runf('other/test_default_pthread_stack_size.c')
