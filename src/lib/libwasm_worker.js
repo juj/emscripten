@@ -113,28 +113,12 @@ addToLibrary({
     noExitRuntime = 1;
 #endif
 
-#if STACK_OVERFLOW_CHECK >= 2
-    // _emscripten_wasm_worker_initialize() initializes the stack for this
-    // Worker, but it cannot call to extern __set_stack_limits() function, or
-    // Binaryen breaks with "Fatal: Module::addFunction: __set_stack_limits
-    // already exists".  So for now, invoke this function from JS side. TODO:
-    // remove this in the future.  Note that this call is not exactly correct,
-    // since this limit will include the TLS slot, that will be part of the
-    // region between wwParams.stackLowestAddress and wwParams.stackSize, so we
-    // need to fix up the call below.
-    ___set_stack_limits(wwParams.stackLowestAddress + wwParams.stackSize, wwParams.stackLowestAddress);
-#endif
     // Run the C side Worker initialization for stack and TLS.
     __emscripten_wasm_worker_initialize(wwParams.wwID, wwParams.stackLowestAddress, wwParams.stackSize);
 #if PTHREADS
     // Record the pthread configuration, and whether this Wasm Worker supports synchronous blocking in emscripten_futex_wait().
     // (regular Wasm Workers do, AudioWorklets don't)
     ___set_thread_state(wwParams.pthreadPtr ?? 0, /*is_main_thread=*/0, /*is_runtime_thread=*/0, /*supports_wait=*/ {{{ workerSupportsFutexWait() }}});
-#endif
-#if STACK_OVERFLOW_CHECK >= 2
-    // Fix up stack base. (TLS frame is created at the bottom address end of the stack)
-    // See https://github.com/emscripten-core/emscripten/issues/16496
-    ___set_stack_limits(_emscripten_stack_get_base(), _emscripten_stack_get_end());
 #endif
 
 #if STACK_OVERFLOW_CHECK

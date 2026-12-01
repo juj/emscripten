@@ -192,7 +192,8 @@ var LibraryDylink = {
       '__dso_handle',
       '__tls_size',
       '__tls_align',
-      '__set_stack_limits',
+      '__stack_base',
+      '__stack_end',
       '_emscripten_tls_init',
       '__wasm_init_tls',
       '__wasm_call_ctors',
@@ -878,15 +879,6 @@ var LibraryDylink = {
       if (!flags.allowUndefined) {
         reportUndefinedSymbols();
       }
-#if STACK_OVERFLOW_CHECK >= 2
-      // If the runtime has already been initialized we set the stack limits
-      // now.  Otherwise this is delayed until `setDylinkStackLimits` is
-      // called after initialization.
-      if (moduleExports['__set_stack_limits'] && runtimeInitialized) {
-        moduleExports['__set_stack_limits']({{{ to64('_emscripten_stack_get_base()') }}}, {{{ to64('_emscripten_stack_get_end()') }}});
-      }
-#endif
-
       // Add any EM_ASM functions that exist in the side module
       if ('__start_em_asm' in moduleExports) {
         var start = moduleExports['__start_em_asm'].value;
@@ -973,21 +965,6 @@ var LibraryDylink = {
     var instance = new WebAssembly.Instance(module, info);
     return postInstantiation(module, instance);
   },
-
-#if STACK_OVERFLOW_CHECK >= 2
-  // Sometimes we load libraries before runtime initialization.  In this case
-  // we delay calling __set_stack_limits (which must be called for each
-  // module).
-  $setDylinkStackLimits: (stackTop, stackMax) => {
-    for (var name in LDSO.loadedLibsByName) {
-#if DYLINK_DEBUG
-      dbg(`setDylinkStackLimits for '${name}'`);
-#endif
-      var lib = LDSO.loadedLibsByName[name];
-      lib.exports['__set_stack_limits']?.({{{ to64('stackTop') }}}, {{{ to64('stackMax') }}});
-    }
-  },
-#endif
 
   $newDSO: (name, handle, syms) => {
     var dso = {

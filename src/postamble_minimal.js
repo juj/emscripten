@@ -136,9 +136,6 @@ function initRuntime(wasmExports) {
 
 #if STACK_OVERFLOW_CHECK
   _emscripten_stack_init();
-#if STACK_OVERFLOW_CHECK >= 2
-  setStackLimits();
-#endif
   writeStackCookie();
 #endif
 

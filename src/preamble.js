@@ -150,10 +150,6 @@ function initRuntime() {
   if (ENVIRONMENT_IS_PTHREAD) return;
 #endif
 
-#if STACK_OVERFLOW_CHECK >= 2
-  setStackLimits();
-#endif
-
 #if STACK_OVERFLOW_CHECK
   checkStackCookie();
 #endif

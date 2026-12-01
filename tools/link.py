@@ -1393,8 +1393,11 @@ def phase_linker_setup(linker_args):  # ruff: ignore[complex-structure, too-many
       'emscripten_stack_init',
     ]
 
-  if settings.STACK_OVERFLOW_CHECK >= 2:
-    settings.DEFAULT_LIBRARY_FUNCS_TO_INCLUDE += ['$setStackLimits']
+  if settings.STACK_OVERFLOW_CHECK >= 2 and settings.MAIN_MODULE:
+    # Binaryen's StackCheck pass checks against the `__stack_base` and
+    # `__stack_end` globals from libemcc/stack_limits.S.  Side modules import
+    # them from the main module, just like they import `__stack_pointer`.
+    settings.REQUIRED_EXPORTS += ['__stack_base', '__stack_end']
 
   check_browser_versions()
 

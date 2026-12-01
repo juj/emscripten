@@ -1115,10 +1115,6 @@ var LibraryPThread = {
     // cached in wasm-side globals to make checks as fast as possible.
     _emscripten_stack_set_limits(stackHigh, stackLow);
 
-#if STACK_OVERFLOW_CHECK >= 2
-    setStackLimits();
-#endif STACK_OVERFLOW_CHECK
-
     // Call inside wasm module to set up the stack frame for this pthread in wasm module scope
     stackRestore(stackHigh);
 

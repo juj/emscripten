@@ -18,10 +18,18 @@
 
 .section .globals,"",@
 
+# These are also the limits that binaryen's StackCheck pass checks against
+# (-sSTACK_OVERFLOW_CHECK=2).  They are global (but hidden) symbols so that a
+# main module can explicitly export them, and side modules can then share
+# them the same way they share `__stack_pointer`.
 # TODO(sbc): It would be nice if these were initialized directly
 # using PTR.const rather than using the `emscripten_stack_init`
+.globl __stack_end
+.hidden __stack_end
 .globaltype __stack_end, PTR
 __stack_end:
+.globl __stack_base
+.hidden __stack_base
 .globaltype __stack_base, PTR
 __stack_base:
 
