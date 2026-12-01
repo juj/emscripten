@@ -1681,6 +1681,12 @@ function minifyGlobals(ast) {
         ignore.add(node.property);
       }
     },
+    Property(node) {
+      // In  { a: x }  or  { get a() {} }  we must not minify a.
+      if (!node.computed && !node.shorthand) {
+        ignore.add(node.key);
+      }
+    },
   });
 
   // TODO: find names to avoid, that are not declared (should not happen in

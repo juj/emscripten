@@ -42,10 +42,23 @@ function instantiate(wasmImports) {
   function __wasm_memory_size() {
    return buffer.byteLength / 65536 | 0;
   }
+  function wasm2js_memory_fill(dest, value, size) {
+   HEAPU8.fill(value, dest, dest + size);
+  }
   return {
    "d": $2,
    "e": $11,
-   "f": FUNCTION_TABLE
+   "f": FUNCTION_TABLE,
+   // The non-computed property keys here must not be minified, even though
+   // `value` is also a declared name above.
+   "g": {
+    get value() {
+     return global$0;
+    },
+    set value(_global$0) {
+     global$0 = _global$0;
+    }
+   }
   };
  }
  return asmFunc(wasmImports);
