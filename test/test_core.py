@@ -6657,7 +6657,7 @@ void* operator new(size_t size) {
   @no_asan('asan also changes malloc, and that ends up linking in new twice')
   @no_lsan('lsan also changes malloc, and that ends up linking in new twice')
   def test_dlmalloc_partial_2(self):
-    if 'SAFE_HEAP' in str(self.cflags):
+    if self.get_setting('SAFE_HEAP') or '-sSAFE_HEAP' in self.cflags:
       self.skipTest('we do unsafe stuff here')
     # present part of the symbols of dlmalloc, not all. malloc is harder to link than new which is weak.
     self.do_core_test('test_dlmalloc_partial_2.c', assert_returncode=NON_ZERO)
