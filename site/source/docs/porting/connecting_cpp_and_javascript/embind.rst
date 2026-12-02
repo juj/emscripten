@@ -612,6 +612,8 @@ override them in JavaScript. Because JavaScript has no knowledge of the C++
 vtable, *embind* needs a bit of glue code to convert C++ virtual function
 calls into JavaScript calls.
 
+.. _embind-abstract-methods:
+
 Abstract methods
 ++++++++++++++++
 
@@ -1347,6 +1349,8 @@ Two registration forms are supported:
         register_type<CallbackType>("Callback", "(message: string) => void");
     }
 
+
+.. _embind-nonnull:
 
 ``nonnull`` Pointers
 --------------------

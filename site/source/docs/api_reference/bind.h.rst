@@ -46,10 +46,24 @@ Defines
 Policies
 ========
 
-Currently only :cpp:type:`allow_raw_pointers` policy is supported.
-Eventually we hope to implement `Boost.Python-like raw pointer policies
-<https://wiki.python.org/moin/boost.python/CallPolicy>`_ for managing
-object ownership.
+Policies are optional arguments that can be passed to function, method,
+constructor and property bindings to adjust how the binding behaves. The
+following policies are supported (see `wire.h`_ for their definitions):
+
+- :cpp:type:`allow_raw_pointers` and :cpp:type:`allow_raw_pointer` allow raw
+  pointers to be used as arguments or return values.
+- ``return_value_policy::take_ownership`` and ``return_value_policy::reference``
+  control the ownership of objects returned to JavaScript. See
+  :ref:`embind-object-ownership` for details.
+- :cpp:type:`pure_virtual` marks a class method as pure virtual. See
+  :ref:`embind-abstract-methods`.
+- ``async`` marks a function as asynchronous when using JSPI, so that the
+  export returns a ``Promise``. See :ref:`asyncify section`.
+- ``nonnull<ret_val>`` declares that a returned pointer is never null, which
+  omits ``| null`` from the generated TypeScript definitions. See
+  :ref:`embind-nonnull`.
+
+.. _wire.h: https://github.com/emscripten-core/emscripten/blob/main/system/include/emscripten/wire.h
 
 .. cpp:type:: arg
 
@@ -897,5 +911,5 @@ Constants
 .. COMMENT (not rendered): Following values are common to many functions, and currently only updated in one place (here).
 .. COMMENT (not rendered): These can be properly replaced if required either wholesale or on an individual basis.
 
-.. |policies-argument| replace:: :ref:`Policy <bind-h-policies>` for managing raw pointer object ownership. Currently must be :cpp:type:`allow_raw_pointers`.
+.. |policies-argument| replace:: :ref:`Policies <bind-h-policies>` that control e.g. raw pointer handling and the ownership of returned objects.
 .. |class_-function-returns| replace:: A ``const`` reference to the current object. This allows chaining of the :cpp:class:`class_` functions that define the binding in the :cpp:func:`EMSCRIPTEN_BINDINGS` block.
