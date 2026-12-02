@@ -6573,6 +6573,9 @@ int main(void) {
     'float': ('float',),
   })
   def test_fasta(self, float_type):
+    self.run_fasta(float_type)
+
+  def run_fasta(self, float_type):
     results = [('1', '''GG\nctt\n\ntgagc\n'''),
                ('20', '''GGCCGGGCGCGGTGGCTCACGCCTGTAATCCCAGCACTTT\ncttBtatcatatgctaKggNcataaaSatgtaaaDcDRtBggDtctttataattcBgtcg\n\ntacgtgtagcctagtgtttgtgttgcgttatagtctatttgtggacacagtatggtcaaa\n\ntgacgtcttttgatctgacggcgttaacaaagatactctg\n'''),
                ('50', '''GGCCGGGCGCGGTGGCTCACGCCTGTAATCCCAGCACTTTGGGAGGCCGAGGCGGGCGGA\nTCACCTGAGGTCAGGAGTTCGAGACCAGCCTGGCCAACAT\ncttBtatcatatgctaKggNcataaaSatgtaaaDcDRtBggDtctttataattcBgtcg\n\ntactDtDagcctatttSVHtHttKtgtHMaSattgWaHKHttttagacatWatgtRgaaa\n\nNtactMcSMtYtcMgRtacttctWBacgaa\n\nagatactctgggcaacacacatacttctctcatgttgtttcttcggacctttcataacct\n\nttcctggcacatggttagctgcacatcacaggattgtaagggtctagtggttcagtgagc\n\nggaatatcattcgtcggtggtgttaatctatctcggtgtagcttataaatgcatccgtaa\n\ngaatattatgtttatttgtcggtacgttcatggtagtggtgtcgccgatttagacgtaaa\n\nggcatgtatg\n''')]
@@ -6588,7 +6591,8 @@ int main(void) {
   @needs_non_trapping_float_to_int
   def test_fasta_nontrapping(self):
     self.cflags += ['-mnontrapping-fptoint']
-    self.test_fasta()
+    self.run_fasta('double')
+    self.run_fasta('float')
 
   def test_whets(self):
     self.do_runf('third_party/whets.c', 'Single Precision C Whetstone Benchmark')
