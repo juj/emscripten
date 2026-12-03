@@ -9473,7 +9473,7 @@ NODEFS is no longer included by default; build with -lnodefs.js
     self.prep_dlfcn_main()
     self.set_setting('EXIT_RUNTIME')
     self.set_setting('PROXY_TO_PTHREAD')
-    self.set_setting('DEFAULT_LIBRARY_FUNCS_TO_INCLUDE', 'jslib_func')
+    self.set_setting('DEFAULT_LIBRARY_FUNCS_TO_INCLUDE', ['jslib_func'])
     create_file('lib.js', r'''
       addToLibrary({
         jslib_func__sig: 'v',
