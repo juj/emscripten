@@ -1149,7 +1149,8 @@ int main()
 }
 '''
 
-    self.do_run(src, r'''d is at 24''')
+    # luaWork() runs once per iteration, so every value from 0 to 24 is printed.
+    self.do_run(src, ''.join(f'd is at {i}\n' for i in range(25)))
 
   @with_all_sjlj
   def test_setjmp_noleak(self):
@@ -1954,7 +1955,7 @@ int main(int argc, char **argv) {
   assert(false);
   return 0;
 }
-''', 'false', assert_returncode=NON_ZERO)
+''', 'Assert (false) failed in ', assert_returncode=NON_ZERO)
 
   def test_em_asm(self):
     self.maybe_closure()
