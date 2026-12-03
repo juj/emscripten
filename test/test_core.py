@@ -5584,7 +5584,9 @@ got: 10
     self.do_runf('fs/test_mount.c', 'done\n')
 
   def test_getdents64(self):
-    self.do_runf('fs/test_getdents64.c', '..')
+    # Match the '..' entry as the whole d_name column of its output line
+    # (after the d_off column), rather than any occurrence of '..' in the output.
+    self.do_runf('fs/test_getdents64.c', r'\s\d+\s+\.\.\n', regex=True)
 
   def test_getdents64_special_cases(self):
     self.do_runf_out_file('fs/test_getdents64_special_cases.c')
