@@ -2,11 +2,13 @@
 # Emscripten is available under two separate licenses, the MIT license and the
 # University of Illinois/NCSA Open Source License.  Both these licenses can be
 # found in the LICENSE file.
+import difflib
 import gzip
 import json
 import math
 import os
 import re
+import shutil
 
 import common
 from common import (
@@ -21,6 +23,93 @@ from decorators import parameterized, requires_pthreads
 
 from tools import building, diagnostics, shared, utils
 from tools.maint import sync_deps
+
+
+# Verified (passing) artifacts are kept under out/ in a stable per-test location
+# so that a later failing run can diff against them.
+TEXT_EXTENSIONS = ('.js', '.mjs', '.html', '.json')
+
+
+def get_codesize_cache_dir(test_name):
+  return utils.path_from_root('out', 'codesize_artifacts', test_name)
+
+
+def save_passing_artifacts(cache_dir, outputs):
+  os.makedirs(cache_dir, exist_ok=True)
+  for f in outputs:
+    shutil.copyfile(f, os.path.join(cache_dir, f))
+
+
+def cached_sizes(cache_dir, outputs, skip_gz):
+  """Return the sizes of the previously saved passing artifacts, keyed the same
+  way as the expected-results JSON."""
+  sizes = {}
+  total = total_gz = 0
+  all_found = True
+  for f in outputs:
+    path = os.path.join(cache_dir, f)
+    if not os.path.exists(path):
+      all_found = False
+      continue
+    contents = read_binary(path)
+    sizes[f] = len(contents)
+    total += len(contents)
+    if not skip_gz:
+      size_gz = len(gzip.compress(contents))
+      sizes[f + '.gz'] = size_gz
+      total_gz += size_gz
+  if len(outputs) > 1 and all_found:
+    sizes['total'] = total
+    if not skip_gz:
+      sizes['total_gz'] = total_gz
+  return sizes
+
+
+def disassemble_wasm(path):
+  wasm_dis = os.path.join(building.get_binaryen_bin(), 'wasm-dis')
+  return shared.check_call([wasm_dis, path] + building.get_binaryen_feature_flags(), stdout=shared.PIPE).stdout
+
+
+def report_size_regression(cache_dir, outputs, expected_results, obtained_results, skip_gz):
+  previous = cached_sizes(cache_dir, outputs, skip_gz)
+  print(f'Codesize check failed. Previous passing artifacts are in: {cache_dir}')
+  for key, obtained in obtained_results.items():
+    if not isinstance(obtained, int):
+      continue
+    expected = expected_results.get(key)
+    if obtained == expected:
+      continue
+    prev = previous.get(key)
+    prev_str = 'n/a' if prev is None else str(prev)
+    print(f'{key}: expected size={expected}, previous passing size={prev_str}, obtained size={obtained}')
+
+  for f in outputs:
+    prev_path = os.path.join(cache_dir, f)
+    if not os.path.exists(prev_path):
+      print(f'No previous passing {f} found in {prev_path}')
+      continue
+    prev_contents = read_binary(prev_path)
+    obtained_contents = read_binary(f)
+    if prev_contents == obtained_contents:
+      continue
+    if f.endswith(TEXT_EXTENSIONS):
+      prev_text = prev_contents.decode('utf-8', errors='replace')
+      obtained_text = obtained_contents.decode('utf-8', errors='replace')
+      fromfile, tofile = f'previous passing {prev_path}', f'obtained {os.path.abspath(f)}'
+    elif f.endswith('.wasm'):
+      # Binary wasm is not diffable, so diff the wasm-dis disassembly instead.
+      prev_text = disassemble_wasm(prev_path)
+      obtained_text = disassemble_wasm(f)
+      fromfile, tofile = f'previous passing {prev_path} (wasm-dis)', f'obtained {os.path.abspath(f)} (wasm-dis)'
+    else:
+      print(f'{f} differs (binary, not diffed): previous passing size={len(prev_contents)}, obtained size={len(obtained_contents)}')
+      continue
+    diff = difflib.unified_diff(prev_text.splitlines(keepends=True),
+                                obtained_text.splitlines(keepends=True),
+                                fromfile=fromfile,
+                                tofile=tofile)
+    print(f'Diff of {f} (previous passing -> obtained):')
+    print(''.join(diff))
 
 
 def get_llvm_revision():
@@ -192,6 +281,7 @@ class codesize(RunnerCore):
   def check_output_sizes(self, *outputs: str, metadata=None, skip_gz=False):
     test_name = self.id().split('.')[-1]
     results_file = test_file('codesize', test_name + '.json')
+    cache_dir = get_codesize_cache_dir(test_name)
 
     expected_results: dict = {}
     try:
@@ -249,6 +339,8 @@ class codesize(RunnerCore):
     if common.EMTEST_REBASELINE:
       create_file(results_file, obtained_results_json + '\n', absolute=True)
     else:
+      if expected_results_json != obtained_results_json:
+        report_size_regression(cache_dir, outputs, expected_results, obtained_results, skip_gz)
       if total_output_size > total_expected_size:
         print(f'Oops, overall generated code size regressed by {total_output_size - total_expected_size} bytes!')
         print('If this is expected, rerun the test with --rebaseline to update the expected sizes')
@@ -256,6 +348,10 @@ class codesize(RunnerCore):
         print(f'Hey amazing, overall generated code size was improved by {total_expected_size - total_output_size} bytes!')
         print('If this is expected, rerun the test with --rebaseline to update the expected sizes')
       self.assertTextDataIdentical(expected_results_json, obtained_results_json)
+
+    # Only reached when the sizes match the expectations (or were rebaselined),
+    # so these become the "previous passing" artifacts for future failures.
+    save_passing_artifacts(cache_dir, outputs)
 
   def test_unoptimized_code_size(self):
     # We don't care too about unoptimized code size but we would like to keep it
