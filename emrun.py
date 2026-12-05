@@ -20,6 +20,7 @@ import math
 import os
 import platform
 import re
+import select
 import shlex
 import shutil
 import socket
@@ -763,9 +764,28 @@ class HTTPWebServer(socketserver.ThreadingMixIn, HTTPServer):
           logv('The html page you are running is not emrun-capable. Stdout, stderr and exit(returncode) capture will not work. Recompile the application with the --emrun linker flag to enable this, or pass --no-emrun-detect to emrun to hide this check.')
           emrun_not_enabled_nag_printed = True
 
+    # The page may still have requests in flight when it quits (e.g. file dumps
+    # posted right before exit()). Accept those before the listening socket is
+    # closed, so that they are not dropped.
+    self.drain_pending_requests()
+
     # Clean up at quit, print any leftover messages in queue.
     self.print_all_messages()
     logv("Web server loop done.")
+
+  # Handles requests that are already queued on the listening socket after
+  # shutdown has been requested. Returns once no new connection has arrived for
+  # a short grace period, or after a hard time limit.
+  def drain_pending_requests(self, grace_period=0.5, max_duration=10):
+    timeout = self.timeout
+    self.timeout = 0.05
+    start = last_request = tick()
+    while tick() - last_request < grace_period and tick() - start < max_duration:
+      readable, _, _ = select.select([self.socket], [], [], self.timeout)
+      if readable:
+        self.handle_request()
+        last_request = tick()
+    self.timeout = timeout
 
   def handle_error(self, request, client_address):
     err = sys.exc_info()[1].args[0]
@@ -922,8 +942,6 @@ class HTTPHandler(SimpleHTTPRequestHandler):
         if not emrun_options.serve_after_exit:
           page_exit_code = int(data[6:])
           logv(f'Web page has quit with a call to exit() with return code ${page_exit_code}. Shutting down web server. Pass --serve-after-exit to keep serving even after the page terminates with exit().')
-          # Set server socket to nonblocking on shutdown to avoid sporadic deadlocks
-          self.server.socket.setblocking(False)
           self.server.shutdown()
           return
       else:
