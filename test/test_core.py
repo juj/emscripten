@@ -233,9 +233,30 @@ def requires_x64_cpu(func):
 
 @utils.memoize
 def host_cpu_supports(feature):
-  write_file('cpu_probe.c', f'int main() {{ return !__builtin_cpu_supports("{feature}"); }}')
+  # Query CPUID directly instead of using __builtin_cpu_supports(), since the
+  # latter requires the __cpu_model symbol from compiler-rt/libgcc, which is
+  # not available when linking with the Emscripten-built clang on macOS and
+  # Windows.
+  checks = {
+    # CPUID.(EAX=7,ECX=0):EBX.AVX2[bit 5]
+    'avx2': '__get_cpuid_count(7, 0, &a, &b, &c, &d) && (b & (1u << 5))',
+    # CPUID.(EAX=1):ECX.FMA[bit 12]
+    'fma': '__get_cpuid(1, &a, &b, &c, &d) && (c & (1u << 12))',
+  }
+  write_file('cpu_probe.c', '''\
+#include <cpuid.h>
+int main() {
+  unsigned a, b, c, d, xcr0_lo, xcr0_hi;
+  // AVX family features also require the OS to save the YMM register state:
+  // CPUID.(EAX=1):ECX.OSXSAVE[bit 27] and AVX[bit 28], and XCR0 bits 1 and 2.
+  if (!__get_cpuid(1, &a, &b, &c, &d) || (c & (3u << 27)) != (3u << 27)) return 1;
+  __asm__ volatile("xgetbv" : "=a"(xcr0_lo), "=d"(xcr0_hi) : "c"(0));
+  if ((xcr0_lo & 6) != 6) return 1;
+  return !(%s);
+}
+''' % checks[feature])
   utils.run_process([CLANG_CC, 'cpu_probe.c', '-o', 'cpu_probe'] + clang_native.get_clang_native_args())
-  return utils.run_process(['./cpu_probe'], check=False).returncode == 0
+  return utils.run_process([os.path.abspath('cpu_probe')], check=False).returncode == 0
 
 
 def requires_cpu_feature(feature):
