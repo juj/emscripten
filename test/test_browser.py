@@ -1298,6 +1298,18 @@ window.close = () => {
     with mock.patch('browser_common.restart_browser_every_n_tests', return_value=1):
       self.run_browser('load.html', '/report_result?stored')
 
+  # Verify that the test harness recovers if the browser launches without loading
+  # the test harness page.
+  def test_browser_harness_not_loaded(self):
+    self.add_browser_reporting()
+    create_file('test.html', '''
+      <script src="browser_reporting.js"></script>
+      <script>reportResultToServer('ok');</script>''')
+    self.browser_terminate()
+    self.browser_open('about:blank')
+    with mock.patch.object(type(self), 'BROWSER_LAUNCH_TIMEOUT', 5):
+      self.run_browser('test.html', '/report_result?ok')
+
   def test_fflush(self):
     self.btest('test_fflush.cpp', '0', cflags=['-sEXIT_RUNTIME', '--shell-file', test_file('test_fflush.html')], reporting=Reporting.NONE)
 
