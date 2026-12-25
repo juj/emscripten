@@ -35,9 +35,11 @@ def python_multiprocessing_structures_are_buggy():
 
 def cap_max_workers_in_pool(max_workers, is_browser):
   if max_workers > 1 and is_browser and 'EMTEST_CORES' not in os.environ and 'EMCC_CORES' not in os.environ:
-    # TODO experiment with this number. In browser tests we'll be creating
-    # a browser instance per worker which is expensive.
-    max_workers //= 2
+    # In browser tests we'll be creating a browser instance per worker, which is
+    # expensive, so leave some of the cores free for them. On a system with 8
+    # logical cores, 6 workers keep the CPU ~90% busy. Using all cores slows down the
+    # individual tests a lot, which risks timeouts.
+    max_workers = max_workers * 3 // 4
   # Python has an issue that it can only use max 61 cores on Windows: https://github.com/python/cpython/issues/89240
   if WINDOWS:
     return min(max_workers, 61)
