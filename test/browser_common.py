@@ -341,6 +341,30 @@ class ChromeConfig:
     return [url]
 
 
+# Firefox contacts many online services on its own (push notifications, remote
+# settings, captive portal detection, updates, new tab page content etc.), and the
+# set of services varies by version. Block them all by sending everything except
+# localhost to a proxy that does not exist.
+FIREFOX_OFFLINE_PREFS = '''
+// Use the manually configured proxy below
+user_pref("network.proxy.type", 1);
+// Nothing listens on port 9 (the discard protocol)
+user_pref("network.proxy.http", "127.0.0.1");
+user_pref("network.proxy.http_port", 9);
+user_pref("network.proxy.ssl", "127.0.0.1");
+user_pref("network.proxy.ssl_port", 9);
+user_pref("network.proxy.no_proxies_on", "localhost, 127.0.0.1");
+// Don't let the browser's own requests connect directly when the proxy fails
+user_pref("network.proxy.failover_direct", false);
+user_pref("network.proxy.allow_bypass", false);
+// Don't keep a connection open to the push notification service
+user_pref("dom.push.connection.enabled", false);
+// Don't check if there is an internet connection
+user_pref("network.captive-portal-service.enabled", false);
+user_pref("network.connectivity-service.enabled", false);
+'''
+
+
 class FirefoxConfig:
   data_dir_flag = '-profile '
   default_flags = ('-new-instance', '-wait-for-browser')
@@ -349,7 +373,7 @@ class FirefoxConfig:
 
   @staticmethod
   def configure(data_dir):
-    utils.write_file(os.path.join(data_dir, 'user.js'), emrun.FIREFOX_PREFS)
+    utils.write_file(os.path.join(data_dir, 'user.js'), emrun.FIREFOX_PREFS + FIREFOX_OFFLINE_PREFS)
 
   @staticmethod
   def open_url_args(url):
