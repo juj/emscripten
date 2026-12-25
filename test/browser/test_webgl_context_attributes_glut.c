@@ -12,30 +12,32 @@
 #include "test_webgl_context_attributes_common.c"
 
 int main(int argc, char *argv[]) {
-    
+    // Activate the attributes if any command line argument is given.
+    bool attributesActivated = argc > 1;
+
     checkContextAttributesSupport(); 
     
     unsigned int glutDisplayMode = GLUT_RGBA | GLUT_DOUBLE;
         
-#ifdef AA_ACTIVATED
-    antiAliasingActivated = true;
-    glutDisplayMode |= GLUT_MULTISAMPLE;
-#endif
+    if (attributesActivated) {
+      antiAliasingActivated = true;
+      glutDisplayMode |= GLUT_MULTISAMPLE;
+    }
     
-#ifdef DEPTH_ACTIVATED
-    depthActivated = true;
-    glutDisplayMode |= GLUT_DEPTH;
-#endif
+    if (attributesActivated) {
+      depthActivated = true;
+      glutDisplayMode |= GLUT_DEPTH;
+    }
     
-#ifdef STENCIL_ACTIVATED
-    stencilActivated = true;
-    glutDisplayMode |= GLUT_STENCIL;
-#endif
+    if (attributesActivated) {
+      stencilActivated = true;
+      glutDisplayMode |= GLUT_STENCIL;
+    }
     
-#ifdef ALPHA_ACTIVATED
-    alphaActivated = true;
-    glutDisplayMode |= GLUT_ALPHA;
-#endif
+    if (attributesActivated) {
+      alphaActivated = true;
+      glutDisplayMode |= GLUT_ALPHA;
+    }
     
     glutInit(&argc, argv);
     glutInitWindowSize(WINDOWS_SIZE, WINDOWS_SIZE);

@@ -18,7 +18,6 @@
 #define DB "THE_DB"
 
 long expected;
-int result;
 
 void ok(void* arg) {
   assert(expected == (long)arg);
@@ -53,36 +52,45 @@ void onchecknope(void* arg, int exists) {
   assert(!exists);
 }
 
-int main() {
-  result = STAGE;
-#if STAGE == 0
-  expected = 12;
-  printf("storing %s\n", SECRET);
-  emscripten_idb_async_store(DB, "the_secret", SECRET, strlen(SECRET)+1, (void*)expected, ok, onerror);
-#elif STAGE == 1
-  expected = 31;
-  printf("loading the_secret\n");
-  emscripten_idb_async_load(DB, "the_secret", (void*)expected, onload, onerror);
-#elif STAGE == 2
-  expected = 44;
-  printf("deleting the_secret\n");
-  emscripten_idb_async_delete(DB, "the_secret", (void*)expected, ok, onerror);
-#elif STAGE == 3
-  expected = 55;
-  printf("loading, should fail as we deleted\n");
-  emscripten_idb_async_load(DB, "the_secret", (void*)expected, onbadload, ok);
-#elif STAGE == 4
-  expected = 66;
-  emscripten_idb_async_exists(DB, "the_secret", (void*)expected, oncheck, onerror);
-#elif STAGE == 5
-  expected = 77;
-  emscripten_idb_async_exists(DB, "the_secret", (void*)expected, onchecknope, onerror);
-#elif STAGE == 6
-  expected = 88;
-  printf("clearing\n");
-  emscripten_idb_async_clear(DB, (void*)expected, ok, onerror);
-#else
-  assert(0);
-#endif
+int main(int argc, char* argv[]) {
+  // The stage to run is given on the command line.
+  assert(argc == 2);
+  int stage = atoi(argv[1]);
+  switch (stage) {
+    case 0:
+      expected = 12;
+      printf("storing %s\n", SECRET);
+      emscripten_idb_async_store(DB, "the_secret", SECRET, strlen(SECRET)+1, (void*)expected, ok, onerror);
+      break;
+    case 1:
+      expected = 31;
+      printf("loading the_secret\n");
+      emscripten_idb_async_load(DB, "the_secret", (void*)expected, onload, onerror);
+      break;
+    case 2:
+      expected = 44;
+      printf("deleting the_secret\n");
+      emscripten_idb_async_delete(DB, "the_secret", (void*)expected, ok, onerror);
+      break;
+    case 3:
+      expected = 55;
+      printf("loading, should fail as we deleted\n");
+      emscripten_idb_async_load(DB, "the_secret", (void*)expected, onbadload, ok);
+      break;
+    case 4:
+      expected = 66;
+      emscripten_idb_async_exists(DB, "the_secret", (void*)expected, oncheck, onerror);
+      break;
+    case 5:
+      expected = 77;
+      emscripten_idb_async_exists(DB, "the_secret", (void*)expected, onchecknope, onerror);
+      break;
+    case 6:
+      expected = 88;
+      printf("clearing\n");
+      emscripten_idb_async_clear(DB, (void*)expected, ok, onerror);
+      break;
+    default:
+      assert(0);
+  }
 }
-

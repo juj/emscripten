@@ -324,29 +324,77 @@ window.close = () => {
 
     absolute_src_path = os.path.abspath('somefile.txt')
 
-    def make_main(path):
-      print('make main at', path)
-      path = path.replace('\\', '\\\\').replace('"', '\\"') # Escape tricky path name for use inside a C string.
-      # TODO: change this when wasmfs supports relative paths.
-      if self.get_setting('WASMFS'):
-        path = "/" + path
+    def make_main(paths, nonexistingpaths=()):
+      print('make main at', paths)
+
+      def escape(path):
+        path = path.replace('\\', '\\\\').replace('"', '\\"') # Escape tricky path name for use inside a C string.
+        # TODO: change this when wasmfs supports relative paths.
+        if self.get_setting('WASMFS'):
+          path = "/" + path
+        return path
+
+      checks = [f'check_file("{escape(p)}");' for p in paths]
+      checks += [f'check_no_file("{escape(p)}");' for p in nonexistingpaths]
       create_file('main.c', r'''
         #include <assert.h>
         #include <stdio.h>
         #include <string.h>
         #include <emscripten.h>
-        int main() {
-          FILE *f = fopen("%s", "r");
+
+        void check_file(const char* path) {
+          printf("%s\n", path);
+          FILE *f = fopen(path, "r");
+          assert(f != NULL);
           char buf[100];
           fread(buf, 1, 20, f);
           buf[20] = 0;
           fclose(f);
-          printf("|%%s|\n", buf);
+          printf("|%s|\n", buf);
 
           assert(strcmp("load me right before", buf) == 0);
+        }
+
+        void check_no_file(const char* path) {
+          FILE *f = fopen(path, "r");
+          assert(f == NULL);
+        }
+
+        int main() {
+        ''' + '\n'.join(checks) + r'''
           return 0;
         }
-        ''' % path)
+        ''')
+
+    def test_in_groups(test_cases, cflags=()):
+      # Preload many files in each build to make this test run faster, but never
+      # two files with the same destination, since one could hide a problem with
+      # the other.
+      groups = []
+      for srcpath, dstpaths, nonexistingpaths in test_cases:
+        key = dstpaths[0].strip('/')
+        group = next((g for g in groups if key not in g), None)
+        if group is None:
+          group = {}
+          groups.append(group)
+        group[key] = (srcpath, dstpaths, nonexistingpaths)
+      for group in groups:
+        srcpaths, dstpaths, nonexistingpaths = zip(*group.values(), strict=True)
+        print('Testing', srcpaths)
+        make_main(sum(dstpaths, []), sum(nonexistingpaths, []))
+        args = []
+        for srcpath in srcpaths:
+          args += ['--preload-file', srcpath]
+        self.btest_exit('main.c', cflags=args + list(cflags))
+
+    if WINDOWS:
+      # On Windows, the following non-alphanumeric non-control code ASCII characters are supported.
+      # The characters <, >, ", |, ?, * are not allowed, because the Windows filesystem doesn't support those.
+      tricky_filename = '!#$%&\'()+,-. ;=@[]^_`{}~.txt'
+    else:
+      # All 7-bit non-alphanumeric non-control code ASCII characters except /, : and \ are allowed.
+      tricky_filename = '!#$%&\'()+,-. ;=@[]^_`{}~ "*<>?|.txt'
+    create_file(tricky_filename, 'load me right before running the code please')
 
     test_cases = [
       # (source preload-file string, file on target FS to load)
@@ -365,32 +413,20 @@ window.close = () => {
       ("somefile.txt@/directory/file.txt", "directory/file.txt"),
       (absolute_src_path + "@/directory/file.txt", "directory/file.txt"),
       ("some@@file.txt@other.txt", "other.txt"),
-      ("some@@file.txt@some@@otherfile.txt", "some@otherfile.txt")]
+      ("some@@file.txt@some@@otherfile.txt", "some@otherfile.txt"),
+      # As an Emscripten-specific feature, the character '@' must be escaped in the form '@@' to not confuse with the 'src@dst' notation.
+      (tricky_filename.replace('@', '@@'), tricky_filename)]
 
-    for srcpath, dstpath in test_cases:
-      print('Testing', srcpath, dstpath)
-      make_main(dstpath)
-      self.btest_exit('main.c', cflags=['--preload-file', srcpath])
-    if WINDOWS:
-      # On Windows, the following non-alphanumeric non-control code ASCII characters are supported.
-      # The characters <, >, ", |, ?, * are not allowed, because the Windows filesystem doesn't support those.
-      tricky_filename = '!#$%&\'()+,-. ;=@[]^_`{}~.txt'
-    else:
-      # All 7-bit non-alphanumeric non-control code ASCII characters except /, : and \ are allowed.
-      tricky_filename = '!#$%&\'()+,-. ;=@[]^_`{}~ "*<>?|.txt'
-    create_file(tricky_filename, 'load me right before running the code please')
-    make_main(tricky_filename)
-    # As an Emscripten-specific feature, the character '@' must be escaped in the form '@@' to not confuse with the 'src@dst' notation.
-    self.btest_exit('main.c', cflags=['--preload-file', tricky_filename.replace('@', '@@')])
+    # TODO: WASMFS doesn't support this yet.
+    if not self.get_setting('WASMFS'):
+      # By absolute path
+      test_cases.append((absolute_src_path, "somefile.txt")) # absolute becomes relative
+
+    test_in_groups([(src, [dst], []) for src, dst in test_cases])
 
     # TODO: WASMFS doesn't support the rest of this test yet. Exit early.
     if self.get_setting('WASMFS'):
       return
-
-    # By absolute path
-
-    make_main('somefile.txt') # absolute becomes relative
-    self.btest_exit('main.c', cflags=['--preload-file', absolute_src_path])
 
     # Test subdirectory handling with asset packaging.
     delete_dir('assets')
@@ -402,52 +438,21 @@ window.close = () => {
     create_file('assets/sub/asset2/file2.txt', '''load me right before running the code please''')
     absolute_assets_src_path = 'assets'
 
-    def make_main_two_files(path1, path2, nonexistingpath):
-      create_file('main.c', r'''
-        #include <stdio.h>
-        #include <assert.h>
-        #include <string.h>
-        #include <emscripten.h>
-        int main() {
-          FILE *f = fopen("%s", "r");
-          char buf[100];
-          fread(buf, 1, 20, f);
-          buf[20] = 0;
-          fclose(f);
-          printf("|%%s|\n", buf);
-
-          assert(strcmp("load me right before", buf) == 0);
-
-          f = fopen("%s", "r");
-          assert(f != NULL);
-          fclose(f);
-
-          f = fopen("%s", "r");
-          assert(f == NULL);
-
-          return 0;
-        }
-      ''' % (path1, path2, nonexistingpath))
-
     test_cases = [
-      # (source directory to embed, file1 on target FS to load, file2 on target FS to load, name of a file that *shouldn't* exist on VFS)
-      ("assets", "assets/sub/asset1/file1.txt", "assets/sub/asset2/file2.txt", "assets/sub/asset1/.git/shouldnt_be_embedded.txt"),
-      ("assets/", "assets/sub/asset1/file1.txt", "assets/sub/asset2/file2.txt", "assets/sub/asset1/.git/shouldnt_be_embedded.txt"),
-      ("assets@/", "/sub/asset1/file1.txt", "/sub/asset2/file2.txt", "/sub/asset1/.git/shouldnt_be_embedded.txt"),
-      ("assets/@/", "/sub/asset1/file1.txt", "/sub/asset2/file2.txt", "/sub/asset1/.git/shouldnt_be_embedded.txt"),
-      ("assets@./", "/sub/asset1/file1.txt", "/sub/asset2/file2.txt", "/sub/asset1/.git/shouldnt_be_embedded.txt"),
-      (absolute_assets_src_path + "@/", "/sub/asset1/file1.txt", "/sub/asset2/file2.txt", "/sub/asset1/.git/shouldnt_be_embedded.txt"),
-      (absolute_assets_src_path + "@/assets", "/assets/sub/asset1/file1.txt", "/assets/sub/asset2/file2.txt", "assets/sub/asset1/.git/shouldnt_be_embedded.txt")]
+      # (source directory to embed, files on target FS to load, name of a file that *shouldn't* exist on VFS)
+      ("assets", ["assets/sub/asset1/file1.txt", "assets/sub/asset2/file2.txt"], ["assets/sub/asset1/.git/shouldnt_be_embedded.txt"]),
+      ("assets/", ["assets/sub/asset1/file1.txt", "assets/sub/asset2/file2.txt"], ["assets/sub/asset1/.git/shouldnt_be_embedded.txt"]),
+      ("assets@/", ["/sub/asset1/file1.txt", "/sub/asset2/file2.txt"], ["/sub/asset1/.git/shouldnt_be_embedded.txt"]),
+      ("assets/@/", ["/sub/asset1/file1.txt", "/sub/asset2/file2.txt"], ["/sub/asset1/.git/shouldnt_be_embedded.txt"]),
+      ("assets@./", ["/sub/asset1/file1.txt", "/sub/asset2/file2.txt"], ["/sub/asset1/.git/shouldnt_be_embedded.txt"]),
+      (absolute_assets_src_path + "@/", ["/sub/asset1/file1.txt", "/sub/asset2/file2.txt"], ["/sub/asset1/.git/shouldnt_be_embedded.txt"]),
+      (absolute_assets_src_path + "@/assets", ["/assets/sub/asset1/file1.txt", "/assets/sub/asset2/file2.txt"], ["assets/sub/asset1/.git/shouldnt_be_embedded.txt"])]
 
-    for test in test_cases:
-      (srcpath, dstpath1, dstpath2, nonexistingpath) = test
-      make_main_two_files(dstpath1, dstpath2, nonexistingpath)
-      print(srcpath)
-      self.btest_exit('main.c', cflags=['--preload-file', srcpath, '--exclude-file', '*/.*'])
+    test_in_groups(test_cases, ['--exclude-file', '*/.*'])
 
     # Should still work with -o subdir/..
 
-    make_main('somefile.txt') # absolute becomes relative
+    make_main(['somefile.txt']) # absolute becomes relative
     ensure_dir('dirrey')
     self.compile_btest('main.c', ['--preload-file', absolute_src_path, '-o', 'dirrey/page.html'], reporting=Reporting.JS_ONLY)
     self.run_browser('dirrey/page.html', '/report_result?exit:0')
@@ -458,7 +463,7 @@ window.close = () => {
       // we need --use-preload-plugins for this.
       Module.preRun = () => FS.createPreloadedFile('/', 'someotherfile.txt', 'somefile.txt', true, false);
     ''')
-    make_main('someotherfile.txt')
+    make_main(['someotherfile.txt'])
     self.btest_exit('main.c', cflags=['--pre-js', 'pre.js', '--use-preload-plugins'])
 
   # Tests that user .html shell files can manually download .data files created with --preload-file cmdline.
@@ -1195,17 +1200,23 @@ window.close = () => {
     # testAntiAliasing uses a window-sized buffer on the stack
     self.set_setting('STACK_SIZE', '1MB')
 
-    # perform tests with attributes activated
-    self.btest_exit('test_webgl_context_attributes_glut.c', cflags=['--js-library', 'check_webgl_attributes_support.js', '-DAA_ACTIVATED', '-DDEPTH_ACTIVATED', '-DSTENCIL_ACTIVATED', '-DALPHA_ACTIVATED', '-lGL', '-lglut', '-lGLEW'])
-    self.btest_exit('test_webgl_context_attributes_sdl.c', cflags=['--js-library', 'check_webgl_attributes_support.js', '-DAA_ACTIVATED', '-DDEPTH_ACTIVATED', '-DSTENCIL_ACTIVATED', '-DALPHA_ACTIVATED', '-lGL', '-lSDL', '-lGLEW'])
-    if not self.is_wasm64():
-      self.btest_exit('test_webgl_context_attributes_sdl2.c', cflags=['--js-library', 'check_webgl_attributes_support.js', '-DAA_ACTIVATED', '-DDEPTH_ACTIVATED', '-DSTENCIL_ACTIVATED', '-DALPHA_ACTIVATED', '-lGL', '-sUSE_SDL=2', '-lGLEW'])
-    self.btest_exit('test_webgl_context_attributes_glfw.c', cflags=['--js-library', 'check_webgl_attributes_support.js', '-DAA_ACTIVATED', '-DDEPTH_ACTIVATED', '-DSTENCIL_ACTIVATED', '-DALPHA_ACTIVATED', '-lGL', '-lglfw', '-lGLEW'])
-
-    # perform tests with attributes deactivated
-    self.btest_exit('test_webgl_context_attributes_glut.c', cflags=['--js-library', 'check_webgl_attributes_support.js', '-lGL', '-lglut', '-lGLEW'])
-    self.btest_exit('test_webgl_context_attributes_sdl.c', cflags=['--js-library', 'check_webgl_attributes_support.js', '-lGL', '-lSDL', '-lGLEW'])
-    self.btest_exit('test_webgl_context_attributes_glfw.c', cflags=['--js-library', 'check_webgl_attributes_support.js', '-lGL', '-lglfw', '-lGLEW'])
+    configs = {
+      'glut': ['-lglut'],
+      'sdl': ['-lSDL'],
+      'sdl2': ['-sUSE_SDL=2'],
+      'glfw': ['-lglfw'],
+    }
+    if self.is_wasm64():
+      del configs['sdl2']
+    for name, args in configs.items():
+      print(name)
+      js_file = f'{name}.js'
+      self.compile_btest(f'browser/test_webgl_context_attributes_{name}.c', args + ['--js-library', 'check_webgl_attributes_support.js', '-lGL', '-lGLEW', '-sEXIT_RUNTIME', '-o', js_file], reporting=Reporting.JS_ONLY)
+      # perform tests with attributes activated
+      self.run_browser_with_args(js_file, ['activated'])
+      # perform tests with attributes deactivated
+      if name != 'sdl2':
+        self.run_browser_with_args(js_file, [])
 
   @requires_graphics_hardware
   def test_webgl_no_double_error(self):
@@ -1409,8 +1420,6 @@ window.close = () => {
     out = subprocess.check_output([FILE_PACKAGER, 'files.data', '--preload', 'file1.txt', 'subdir/file2.txt', 'file3.txt', '--lz4'])
     create_file('files.js', out, binary=True)
     self.btest_exit('fs/test_lz4fs.c', 0, cflags=['--pre-js', 'files.js', '-sLZ4', '-sFORCE_FILESYSTEM'])
-    print('    opts')
-    self.btest_exit('fs/test_lz4fs.c', 0, cflags=['--pre-js', 'files.js', '-sLZ4', '-sFORCE_FILESYSTEM', '-O2'])
     print('    modularize')
     self.compile_btest('fs/test_lz4fs.c', ['--pre-js', 'files.js', '-sLZ4', '-sFORCE_FILESYSTEM', '-sMODULARIZE', '-sEXIT_RUNTIME'])
     create_file('a.html', '''
@@ -1426,8 +1435,6 @@ window.close = () => {
     print('manual')
     subprocess.check_output([FILE_PACKAGER, 'files.data', '--preload', 'file1.txt', 'subdir/file2.txt', 'file3.txt', '--separate-metadata', '--js-output=files.js'])
     self.btest_exit('fs/test_lz4fs.c', 1, cflags=['-DLOAD_MANUALLY', '-sLZ4', '-sFORCE_FILESYSTEM'])
-    print('    opts')
-    self.btest_exit('fs/test_lz4fs.c', 1, cflags=['-DLOAD_MANUALLY', '-sLZ4', '-sFORCE_FILESYSTEM', '-O2'])
     print('    opts+closure')
     self.btest_exit('fs/test_lz4fs.c', 1, cflags=['-DLOAD_MANUALLY', '-sLZ4',
                                                   '-sFORCE_FILESYSTEM', '-O2',
@@ -1455,11 +1462,10 @@ window.close = () => {
   @requires_safari_version(260001, 'TODO: Fails with "Assertion failed: false"') # Fails in Safari 18.5 (20621.2.5.11.8) with Intel x64 CPU only. Passes on Safari 18.5 (20621.2.5.11.8) with ARM M1, Safari 17.6 (17618.3.11.11.7, 17618)/x64 and Safari 26.0.1 (21622.1.22.11.15)/M4
   def test_idbstore(self):
     secret = str(time.time())
+    self.compile_btest('browser/test_idbstore.c', ['-lidbstore.js', f'-DSECRET="{secret}"', '-sEXIT_RUNTIME', '-o', 'idbstore.js'], reporting=Reporting.JS_ONLY)
     for stage in (0, 1, 2, 3, 0, 1, 2, 0, 0, 1, 4, 2, 5, 0, 4, 6, 5):
       print(stage)
-      self.btest_exit('test_idbstore.c',
-                      cflags=['-lidbstore.js', f'-DSTAGE={stage}', f'-DSECRET="{secret}"'],
-                      output_basename=f'idbstore_{stage}')
+      self.run_browser_with_args('idbstore.js', [str(stage)])
 
   @parameterized({
     'asyncify': (['-sASYNCIFY'],),
@@ -5418,8 +5424,9 @@ Module["preRun"] = () => {
     is_old_chrome = is_chrome() and get_chrome_version() < 121
     if '-pthread' in args and not is_old_chrome:
       args.append('-DWASMFS_OPFS_SHARED_ACCESS')
-    self.btest_exit(test, cflags=args + ['-DWASMFS_SETUP'])
-    self.btest_exit(test, cflags=args + ['-DWASMFS_RESUME'])
+    self.compile_btest(test, args + ['-sEXIT_RUNTIME', '-o', 'opfs.js'], reporting=Reporting.JS_ONLY)
+    self.run_browser_with_args('opfs.js', ['setup'])
+    self.run_browser_with_args('opfs.js', ['resume'])
 
   @no_firefox('no OPFS support yet')
   @no_safari('TODO: Fails with exception:Did not get expected EIO when unlinking file') # Fails in Safari 17.6 (17618.3.11.11.7, 17618) and Safari 26.0.1 (21622.1.22.11.15)

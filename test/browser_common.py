@@ -4,6 +4,7 @@
 # found in the LICENSE file.
 
 import atexit
+import json
 import logging
 import os
 import plistlib
@@ -1128,6 +1129,26 @@ class BrowserCore(RunnerCore):
     # Remove the file since some tests have assertions for how many files are in
     # the output directory.
     utils.delete_file('browser_reporting.js')
+
+  def run_browser_with_args(self, js_file, args, assert_returncode=0):
+    """Run a JS file in a page, passing it the given command line arguments.
+
+    This allows tests to build a program only once, and to then run it several
+    times. The program is expected to be built with compile_btest(), using
+    `-sEXIT_RUNTIME` and `Reporting.JS_ONLY`.
+    """
+    html_file = '_'.join([utils.unsuffixed(js_file), *args]) + '.html'
+    create_file(html_file, f'''
+      <canvas id="canvas"></canvas>
+      <script>
+        var Module = {{
+          canvas: document.getElementById('canvas'),
+          arguments: {json.dumps(args)},
+        }};
+      </script>
+      <script src="{js_file}"></script>
+      ''')
+    self.run_browser(html_file, f'/report_result?exit:{assert_returncode}')
 
   def btest_exit(self, filename, assert_returncode=0, *args, **kwargs):
     """Special case of `btest` that reports its result solely via exiting with a given result code.

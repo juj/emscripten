@@ -3,6 +3,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <pthread.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -13,13 +14,15 @@
 #include <emscripten/console.h>
 #include <emscripten/wasmfs.h>
 
-// Define WASMFS_SETUP then WASMFS_RESUME to run the test as two separate
-// programs to test persistence. Alternatively, define neither and run the full
-// test as a single program.
+// Run the program first with the argument "setup" and then with the argument
+// "resume" to test persistence. Alternatively, give no arguments to run the full
+// test at once.
 
 void cleanup(void);
 
 int main(int argc, char* argv[]) {
+  bool setup = argc > 1 && strcmp(argv[1], "setup") == 0;
+  bool resume = argc > 1 && strcmp(argv[1], "resume") == 0;
   int err, fd, nwritten;
   const char* msg = "Hello, OPFS!";
   const char* msg2 = "Hello, OPFS!Hello, OPFS!";
@@ -33,34 +36,30 @@ int main(int argc, char* argv[]) {
   assert(err == 0);
   emscripten_console_log("mounted OPFS root directory");
 
-#ifdef WASMFS_RESUME
+  if (resume) {
+    fd = open("/opfs/working/foo.txt", O_RDWR);
+    assert(fd > 0);
+    emscripten_console_log("opened existing OPFS file");
+  } else {
+    // Remove old files if they exist.
+    cleanup();
 
-  fd = open("/opfs/working/foo.txt", O_RDWR);
-  assert(fd > 0);
-  emscripten_console_log("opened existing OPFS file");
+    err = mkdir("/opfs/working", 0777);
+    assert(err == 0);
+    emscripten_console_log("created OPFS directory");
 
-#else // !WASMFS_RESUME
+    fd = open("/opfs/working/foo.txt", O_RDWR | O_CREAT | O_EXCL, 0777);
+    assert(fd > 0);
+    emscripten_console_log("created OPFS file");
 
-  // Remove old files if they exist.
-  cleanup();
+    nwritten = write(fd, msg, strlen(msg));
+    assert(nwritten == strlen(msg));
+    emscripten_console_logf("wrote message: %s (%d)", msg, nwritten);
 
-  err = mkdir("/opfs/working", 0777);
-  assert(err == 0);
-  emscripten_console_log("created OPFS directory");
-
-  fd = open("/opfs/working/foo.txt", O_RDWR | O_CREAT | O_EXCL, 0777);
-  assert(fd > 0);
-  emscripten_console_log("created OPFS file");
-
-  nwritten = write(fd, msg, strlen(msg));
-  assert(nwritten == strlen(msg));
-  emscripten_console_logf("wrote message: %s (%d)", msg, nwritten);
-
-  int off = lseek(fd, 0, SEEK_SET);
-  assert(off == 0);
-  emscripten_console_log("seeked");
-
-#endif // !WASMFS_RESUME
+    int off = lseek(fd, 0, SEEK_SET);
+    assert(off == 0);
+    emscripten_console_log("seeked");
+  }
 
   int newfd1 = dup(fd);
   assert(newfd1 != -1);
@@ -86,7 +85,9 @@ int main(int argc, char* argv[]) {
   assert(stat_buf.st_size == strlen(msg));
   emscripten_console_log("statted");
 
-#ifndef WASMFS_SETUP
+  if (setup) {
+    return 0;
+  }
 
   err = ftruncate(fd, 100);
   assert(err == 0);
@@ -229,8 +230,6 @@ int main(int argc, char* argv[]) {
   emscripten_console_log("removed OPFS directory");
 
   emscripten_console_log("done");
-
-#endif // !WASMFS_SETUP
 }
 
 void cleanup(void) {

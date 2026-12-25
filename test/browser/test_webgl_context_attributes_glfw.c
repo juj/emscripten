@@ -16,31 +16,33 @@ int nbDepthBits = 0;
 int nbStencilBits = 0;
 int nbAlphaBits = 0;
 
-int main() {
-  
+int main(int argc, char *argv[]) {
+    // Activate the attributes if any command line argument is given.
+    bool attributesActivated = argc > 1;
+
     checkContextAttributesSupport();
   
     glfwInit();
   
-#ifdef AA_ACTIVATED
-    antiAliasingActivated = true;
-    nbSamples = 4;
-#endif
+    if (attributesActivated) {
+      antiAliasingActivated = true;
+      nbSamples = 4;
+    }
   
-#ifdef DEPTH_ACTIVATED
-    depthActivated = true;
-    nbDepthBits = 16;
-#endif  
+    if (attributesActivated) {
+      depthActivated = true;
+      nbDepthBits = 16;
+    }
   
-#ifdef STENCIL_ACTIVATED
-    stencilActivated = true;  
-    nbStencilBits = 8;
-#endif
+    if (attributesActivated) {
+      stencilActivated = true;  
+      nbStencilBits = 8;
+    }
   
-#ifdef ALPHA_ACTIVATED
-    alphaActivated = true;  
-    nbAlphaBits = 8;
-#endif
+    if (attributesActivated) {
+      alphaActivated = true;  
+      nbAlphaBits = 8;
+    }
 
     glfwOpenWindowHint(GLFW_FSAA_SAMPLES, nbSamples);
     glfwOpenWindow(WINDOWS_SIZE, WINDOWS_SIZE, 8, 8, 8, nbAlphaBits, nbDepthBits, nbStencilBits, GLFW_WINDOW);
