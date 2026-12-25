@@ -14,12 +14,6 @@
 
 #ifdef __EMSCRIPTEN_WASM_WORKERS__
 #include <emscripten/wasm_worker.h>
-#else
-// When WASM_WORKERS is not defined we create dummy/fake version of
-// emscripten_wasm_worker_sleep.
-void emscripten_wasm_worker_sleep(int64_t nsecs) {
-  emscripten_thread_sleep(nsecs / 1000000);
-}
 #endif
 
 // Tests emscripten_lock_init(), emscripten_lock_waitinf_acquire() and emscripten_lock_release()
@@ -33,6 +27,7 @@ volatile int sharedState1 = 1;
 #define NUM_THREADS 4
 
 volatile int numWorkersAlive = NUM_THREADS;
+volatile int numWorkersStarted = 0;
 
 void test_ended() {
   emscripten_outf("Worker %d last thread to finish. Reporting test end with sharedState0=%d, sharedState1=%d", gettid(), sharedState0, sharedState1);
@@ -46,8 +41,21 @@ void test_ended() {
 #endif
 }
 
+// Keep the lock for a short random time (around a microsecond), so that the other
+// threads will need to wait for it. Do not sleep here: depending on the browser and the
+// OS, even the shortest sleep can either take several milliseconds, or return at once.
+void hold_lock() {
+  for (volatile int i = (int)(emscripten_math_random()*1000); i > 0; --i) {}
+}
+
 void worker_main() {
   emscripten_outf("Worker %d running...", gettid());
+
+  // Wait until all threads are running, or else the first ones might finish before the
+  // last ones start, without ever contending for the lock.
+  emscripten_atomic_add_u32((void*)&numWorkersStarted, 1);
+  while (emscripten_atomic_load_u32((void*)&numWorkersStarted) < NUM_THREADS) {}
+
   // Create contention on the lock from each thread, and stress the shared state
   // in a racy way that would show a breakage if the lock is not watertight.
   for (int i = 0; i < 1000; ++i) {
@@ -57,11 +65,11 @@ void worker_main() {
     assert(x == y+1 || y == x+1);
     if (x < y) {
       x = y + 1;
-      emscripten_wasm_worker_sleep(/*nsecs=*/((uint64_t)(emscripten_math_random()*1000)));
+      hold_lock();
       sharedState0 = x;
     } else {
       y = x + 1;
-      emscripten_wasm_worker_sleep(/*nsecs=*/((uint64_t)(emscripten_math_random()*1000)));
+      hold_lock();
       sharedState1 = y;
     }
     emscripten_lock_release(&lock);
