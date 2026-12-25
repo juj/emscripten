@@ -291,8 +291,10 @@ class ChromeConfig:
     '--disk-cache-size=1 --media-cache-size=1 --disable-application-cache',
     # Disable various background tasks downloads (e.g. updates).
     '--disable-background-networking',
-    # Chrome still contacts several Google services on its own even with the above
-    # flag. Block them by sending everything except localhost to a proxy that does
+    # Do not check for updates to the components of Chrome.
+    '--disable-component-update',
+    # Chrome still contacts some Google services on its own even with the above
+    # flags. Block them by sending everything except localhost to a proxy that does
     # not exist (nothing listens on port 9, the discard protocol).
     '--proxy-server=127.0.0.1:9',
     # Disable native password pop-ups
@@ -314,7 +316,9 @@ class ChromeConfig:
     # - MojoChannelAssociatedSendUsesRunOrPostTask: This experiment, enabled by
     #   default in Chrome for Testing, occasionally makes Chrome kill the tab
     #   when the harness navigates its <iframe> to the next test.
-    '--disable-features=MediaRouter,DialMediaRouteProvider,CalculateNativeWinOcclusion,MojoChannelAssociatedSendUsesRunOrPostTask',
+    # - NetworkTimeServiceQuerying: Do not ask a Google server for the time.
+    # - OptimizationHints: Do not download page optimization hints and models.
+    '--disable-features=MediaRouter,DialMediaRouteProvider,CalculateNativeWinOcclusion,MojoChannelAssociatedSendUsesRunOrPostTask,NetworkTimeServiceQuerying,OptimizationHints',
 
     # The flags below are only needed for non-headless runs. In headless mode
     # (EMTEST_HEADLESS=1) the browser has no windows on the desktop that other
