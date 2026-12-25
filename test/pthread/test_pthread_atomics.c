@@ -137,7 +137,9 @@ void RunTest(int test)
 
 	int val = sharedData[0];
 	emscripten_outf("Main: Test %d finished. Result: %d", test, val);
-	if (test != 6)
+	// Tests 5 and 6 store a different value from each thread, so the elements may end
+	// up with different values, depending on which thread was the last to write each.
+	if (test != 5 && test != 6)
 	{
 		for(int i = 1; i < N; ++i)
 			assert(sharedData[i] == sharedData[0]);
