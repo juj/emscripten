@@ -599,7 +599,7 @@ window.close = () => {
     # chrome's limit on IndexedDB item sizes, see
     # https://cs.chromium.org/chromium/src/content/renderer/indexed_db/webidbdatabase_impl.cc?type=cs&q=%22The+serialized+value+is+too+large%22&sq=package:chromium&g=0&l=177
     # https://cs.chromium.org/chromium/src/out/Debug/gen/third_party/blink/public/mojom/indexeddb/indexeddb.mojom.h?type=cs&sq=package:chromium&g=0&l=60
-    create_file('somefile.txt', '''load me right before running the code please''' + ('_' * extra_size))
+    create_file('somefile.txt', b'load me right before running the code please' + b'_' * extra_size, binary=True)
     print('size:', os.path.getsize('somefile.txt'))
     args = ['--use-preload-cache', '--js-library', 'test.js', '--preload-file', 'somefile.txt', '-o', 'page.html', '-sALLOW_MEMORY_GROWTH']
     self.compile_btest('main.c', args, reporting=Reporting.JS_ONLY)
@@ -1402,7 +1402,7 @@ window.close = () => {
     ensure_dir('subdir')
     create_file('file1.txt', '0123456789' * (1024 * 128))
     create_file('subdir/file2.txt', '1234567890' * (1024 * 128))
-    random_data = bytearray(random.randint(0, 255) for x in range(1024 * 128 * 10 + 1))
+    random_data = bytearray(random.randbytes(1024 * 128 * 10 + 1))
     random_data[17] = ord('X')
     create_file('file3.txt', random_data, binary=True)
 
