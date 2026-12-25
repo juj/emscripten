@@ -42,14 +42,14 @@ int main() {
   int s = pthread_create(&thr, NULL, thread_start, (void*)n);
   assert(s == 0);
   emscripten_out("Main: Waiting for thread to join");
-  int result = 0;
+  intptr_t result = 0;
 
   assert(EM_ASM_INT(return Object.keys(PThread.pthreads).length) == 1);
   assert(EM_ASM_INT(return PThread.unusedWorkers.length) == 7);
 
   s = pthread_join(thr, (void**)&result);
   assert(s == 0);
-  emscripten_outf("Main: Thread joined with result: %d", result);
+  emscripten_outf("Main: Thread joined with result: %ld", result);
 
   assert(EM_ASM_INT(return Object.keys(PThread.pthreads).length) == 0);
   assert(EM_ASM_INT(return PThread.unusedWorkers.length) == 8);

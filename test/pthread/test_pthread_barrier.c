@@ -73,7 +73,7 @@ int main(int argc, char **argv)
       pthread_create(&thr[i], NULL, &thread_main, (void*)i);
     }
     for(int i = 0; i < THREADS; ++i) {
-        int totalSum = 0;
+        intptr_t totalSum = 0;
         pthread_join(thr[i], (void**)&totalSum);
         assert(totalSum == expectedTotalSum);
     }

@@ -133,14 +133,14 @@ int main() {
   int seen_expected_fails = 0;
 
   for (int i = 0; i < NUM_THREADS; ++i) {
-    int res = 0;
+    intptr_t res = 0;
     ret = pthread_join(thr[i], (void**)&res);
     assert(ret == 0);
     assert(res != RESULT_BAD_FAIL);
     if (res == RESULT_EXPECTED_FAILS) {
       seen_expected_fails = 1;
     }
-    if (res) printf("Thread %d failed with return code %d.\n", i, res);
+    if (res) printf("Thread %d failed with return code %ld.\n", i, res);
   }
 #if !ABORTING_MALLOC
   if (!seen_expected_fails) {

@@ -40,7 +40,7 @@ int main() {
   }
   int result = 0;
   for (int i = 0; i < NUM_THREADS; ++i) {
-    int res = 99;
+    intptr_t res = 99;
     pthread_join(thr[i], (void**)&res);
     assert(res == 0);
   }

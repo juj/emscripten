@@ -44,7 +44,7 @@ int main() {
     pthread_mutex_unlock(&vectorMutex);
   }
   for (int i = 0; i < NUM_THREADS; ++i) {
-    int res = 0;
+    intptr_t res = 0;
     int rc = pthread_join(thr[i], (void**)&res);
     assert(rc == 0);
     assert(res == 0);

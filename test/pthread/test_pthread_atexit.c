@@ -18,8 +18,8 @@ void terminateThread() {
   printf("terminateThread\n");
   pthread_barrier_wait(&exit_barrier);
 
-  int res = 0;
-  int rc = pthread_join(thread, (void**)&res);
+  void* res = 0;
+  int rc = pthread_join(thread, &res);
   assert(rc == 0);
   assert(res == 0);
 

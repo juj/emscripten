@@ -55,10 +55,10 @@ int main() {
 #ifdef TRY_JOIN
   emscripten_set_main_loop(loop, 0, 0);
 #else
-  int status;
+  void* status;
   // This should fail on the main thread.
   puts("trying to block...");
-  pthread_join(thread, (void**)&status);
+  pthread_join(thread, &status);
   puts("blocked ok.");
   return 0;
 #endif // TRY_JOIN
