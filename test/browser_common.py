@@ -1299,6 +1299,9 @@ class BrowserCore(RunnerCore):
     if EMTEST_BROWSER == 'node':
       cflags.append('-DEMTEST_NODE')
     filename = maybe_test_file(filename)
+    # Minifying HTML is slow, and it is tested in the `other` suite.
+    if not any('MINIFY_HTML' in f for f in cflags):
+      cflags.append('-sMINIFY_HTML=0')
     self.run_process([compiler_for(filename), filename] + self.get_cflags() + cflags)
     # Remove the file since some tests have assertions for how many files are in
     # the output directory.
