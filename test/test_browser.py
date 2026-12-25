@@ -7,6 +7,7 @@ import os
 import random
 import re
 import shutil
+import socket
 import struct
 import subprocess
 import time
@@ -1324,6 +1325,26 @@ window.close = () => {
       with mock.patch.object(type(self), 'BROWSER_LAUNCH_TIMEOUT', 5):
         self.run_browser('test.html', '/report_result?ok')
     self.assertContained('The browser did not load the test harness page', '\n'.join(logs.output))
+
+  # Test that a test is not lost if the browser disconnects while it is waiting for
+  # the next test to run.
+  def test_browser_harness_disconnect(self):
+    self.add_browser_reporting()
+    create_file('test.html', '''
+      <script src="browser_reporting.js"></script>
+      <script>reportResultToServer('ok');</script>''')
+    # Repeat a few times, since the request from the real browser may get the test
+    # first.
+    for _ in range(3):
+      self.wait_for_harness()
+      connections = [socket.create_connection(('127.0.0.1', self.PORT)) for _ in range(10)]
+      for s in connections:
+        s.sendall(f'GET /check?{self.harness_query} HTTP/1.0\r\n\r\n'.encode())
+      # Give the server time to start handling the requests.
+      time.sleep(0.2)
+      for s in connections:
+        s.close()
+      self.run_browser('test.html', '/report_result?ok', timeout=10, extra_tries=0)
 
   def test_fflush(self):
     self.btest('test_fflush.cpp', '0', cflags=['-sEXIT_RUNTIME', '--shell-file', test_file('test_fflush.html')], reporting=Reporting.NONE)

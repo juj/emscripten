@@ -10,8 +10,10 @@ import os
 import plistlib
 import queue
 import re
+import select
 import shlex
 import shutil
+import socket
 import subprocess
 import threading
 import time
@@ -461,15 +463,29 @@ def configure_test_browser():
 # Create a server and a web page. When a test runs, we tell the server about it,
 # which tells the web page, which then opens a window with the test. Doing
 # it this way then allows the page to close() itself when done.
+def is_connection_open(sock):
+  """Return False if the other end has closed the given connection.
+
+  Expects that the other end has nothing more to send.
+  """
+  try:
+    readable, _, _ = select.select([sock], [], [], 0)
+    return not readable or bool(sock.recv(1, socket.MSG_PEEK))
+  except OSError:
+    return False
+
+
 def make_test_server(in_queue, out_queue, port):
-  def wait_for_test(query):
+  def wait_for_test(query, connection):
     """Wait for a moment for the next test to become available.
 
     Returns None if there is no test yet, or if another harness page has been
     opened in the meanwhile.
     """
     deadline = time.monotonic() + HARNESS_POLL_DURATION
-    while query == BrowserCore.harness_query:
+    # Do not take a test from the queue if the browser has gone away while waiting,
+    # since then the test would be lost.
+    while query == BrowserCore.harness_query and is_connection_open(connection):
       try:
         return in_queue.get_nowait()
       except queue.Empty:
@@ -614,7 +630,9 @@ def make_test_server(in_queue, out_queue, port):
         test = None
         if is_current:
           BrowserCore.harness_loaded.set()
-          test = wait_for_test(info.query)
+          test = wait_for_test(info.query, self.connection)
+          if not test and not is_connection_open(self.connection):
+            return
         self.send_response(200)
         self.send_header('Content-type', 'text/html')
         self.end_headers()
@@ -815,6 +833,8 @@ class BrowserCore(RunnerCore):
   harness_loaded = threading.Event()
   # The query string of the test harness page that was opened last.
   harness_query = ''
+  # How many times the test harness page has been opened.
+  harness_open_count = 0
 
   def __init__(self, *args, **kwargs):
     self.capture_stdio = EMTEST_CAPTURE_STDIO
@@ -825,12 +845,22 @@ class BrowserCore(RunnerCore):
     terminate_list_of_processes(cls.browser_procs)
 
   @classmethod
+  def get_harness_url(cls):
+    """Return a URL to open the test harness page with.
+
+    The URL is different each time, so that the server can tell the page that was
+    opened last apart from the earlier ones.
+    """
+    BrowserCore.harness_open_count += 1
+    return f'{cls.HARNESS_URL}?{BrowserCore.harness_open_count}'
+
+  @classmethod
   def browser_restart(cls):
     # Kill existing browser
     assert has_browser()
     logger.info('Restarting browser process')
     cls.browser_terminate()
-    cls.browser_open(cls.HARNESS_URL)
+    cls.browser_open(cls.get_harness_url())
     BrowserCore.num_tests_ran = 0
 
   @classmethod
@@ -850,7 +880,7 @@ class BrowserCore(RunnerCore):
       if is_chrome():
         # Launching Chrome again with the same data directory opens a new tab in
         # the browser that is already running.
-        url = f'{cls.HARNESS_URL}?{attempt + 1}'
+        url = cls.get_harness_url()
         BrowserCore.harness_query = urlparse(url).query
         subprocess.Popen(cls.browser_args + get_browser_config().open_url_args(url))
       else:
@@ -969,7 +999,7 @@ class BrowserCore(RunnerCore):
     cls.harness_server.start()
 
     errlog(f'[Browser harness server on thread {cls.harness_server.name}]')
-    cls.browser_open(cls.HARNESS_URL)
+    cls.browser_open(cls.get_harness_url())
 
   @classmethod
   def tearDownClass(cls):
