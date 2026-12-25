@@ -4,7 +4,6 @@
 # found in the LICENSE file.
 
 import os
-import shutil
 
 TAG = 'version_1'
 HASH = '3922486816cf7d99ee02c3c1ef63d94290e8ed304016dd9927137d04206e7674d9df8773a4abb7bb57783d0a5107ad0f893aa87acfb34f7b316eec22ca55a536'
@@ -21,16 +20,13 @@ def get(ports, settings, shared):
     source_path = ports.get_dir('bullet', 'Bullet-' + TAG)
     src_path = os.path.join(source_path, 'bullet', 'src')
 
-    dest_include_path = ports.get_include_dir('bullet')
     for base, _, files in os.walk(src_path):
       for f in files:
         if os.path.splitext(f)[1] != '.h':
           continue
         fullpath = os.path.join(base, f)
         relpath = os.path.relpath(fullpath, src_path)
-        target = os.path.join(dest_include_path, relpath)
-        shared.safe_ensure_dirs(os.path.dirname(target))
-        shutil.copyfile(fullpath, target)
+        ports.install_file(fullpath, os.path.join('include', 'bullet', relpath))
 
     includes = []
     for base, dirs, _ in os.walk(src_path, topdown=False):
