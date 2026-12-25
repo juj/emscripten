@@ -291,6 +291,10 @@ class ChromeConfig:
     '--disk-cache-size=1 --media-cache-size=1 --disable-application-cache',
     # Disable various background tasks downloads (e.g. updates).
     '--disable-background-networking',
+    # Chrome still contacts several Google services on its own even with the above
+    # flag. Block them by sending everything except localhost to a proxy that does
+    # not exist (nothing listens on port 9, the discard protocol).
+    '--proxy-server=127.0.0.1:9',
     # Disable native password pop-ups
     '--password-store=basic',
     # On macOS, do not read the key for encrypting cookies from the keychain of
