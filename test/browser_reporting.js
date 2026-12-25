@@ -3,7 +3,9 @@ var captureStdio = false;
 
 var hasModule = typeof Module === 'object' && Module;
 
-var reportingURL = '{{{REPORTING_URL}}}';
+// The server that the page was loaded from. Do not write the port number here at build
+// time, or else the parallel test runners cannot share cached build results.
+var reportingURL = typeof location === 'object' ? location.origin : '';
 
 async function reportResultToServer(result) {
   if (reportResultToServer.reported) {

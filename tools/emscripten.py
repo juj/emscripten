@@ -399,9 +399,10 @@ def compile_javascript_cached():
     return False
 
   # Limit of the overall size of the cache.
-  # This code will get test coverage since a full test run of `other` or `core`
-  # generates ~1000 unique outputs.
-  return get_cached_file('js_output', f'{content_hash}.js', compile_javascript, cache_limit=500, has_warnings=has_warnings)
+  # A full test run of `browser`, `other` or `core` generates ~1000 unique outputs, so
+  # keep enough of them for a few suites, or else each run would evict the outputs of
+  # the previous one, and never get any cache hits.
+  return get_cached_file('js_output', f'{content_hash}.js', compile_javascript, cache_limit=3000, has_warnings=has_warnings)
 
 
 def emscript(in_wasm, out_wasm, outfile_js, js_syms, finalize=True, base_metadata=None):

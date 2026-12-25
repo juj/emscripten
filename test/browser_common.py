@@ -1169,7 +1169,6 @@ class BrowserCore(RunnerCore):
 
   def add_browser_reporting(self):
     contents = read_file(test_file('browser_reporting.js'))
-    contents = contents.replace('{{{REPORTING_URL}}}', self.SERVER_URL)
     create_file('browser_reporting.js', contents)
 
   def check_browser_feature(self, env_var, feature, message):
