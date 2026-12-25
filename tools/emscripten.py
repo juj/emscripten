@@ -401,7 +401,10 @@ def compile_javascript_cached():
   # Sadly we have to skip the caching whenever we have user JS libraries.  This is because
   # these libraries can import arbitrary other JS files (either vis node's `import` or via #include)
   has_user_libs = any(not lib.startswith(utils.path_from_root('src/')) for lib in settings.JS_LIBRARIES)
-  if DEBUG or settings.BOOTSTRAPPING_STRUCT_INFO or config.FROZEN_CACHE or has_user_libs:
+  # The same goes for pre/post-js files that use the preprocessor (see shouldPreprocess in
+  # jsifier.mjs).
+  has_preprocessed_files = any('#preprocess\n' in utils.read_file(f) for f in settings.PRE_JS_FILES + settings.POST_JS_FILES)
+  if DEBUG or settings.BOOTSTRAPPING_STRUCT_INFO or config.FROZEN_CACHE or has_user_libs or has_preprocessed_files:
     return compile_javascript()
 
   content_hash = generate_js_compiler_input_hash()

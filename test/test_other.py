@@ -15914,6 +15914,18 @@ addToLibrary({
     self.do_runf('hello_world.c', 'assertions disabled\n4', cflags=['-sASSERTIONS=0'])
     self.assertNotContained('#preprocess', read_file('hello_world.js'))
 
+  @parameterized({
+    'pre': ('--pre-js',),
+    'post': ('--post-js',),
+  })
+  def test_js_preprocess_include_modified(self, flag):
+    # Test that modifying a file that is included by a pre/post-js file takes effect,
+    # and the output of the previous build is not reused from the cache.
+    create_file('main.js', '\n#preprocess\n#include "included.js"\n')
+    for i in range(2):
+      create_file('included.js', f'console.log("included version {i}");\n')
+      self.do_runf('hello_world.c', f'included version {i}\n', cflags=[flag, 'main.js'])
+
   @crossplatform
   def test_js_preprocess_huge_file(self):
     # Check that huge files can be preprocessed.  We once had issues with files
