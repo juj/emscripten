@@ -1623,8 +1623,7 @@ class RunnerCore(RetryableTestCase, metaclass=RunnerMeta):
         cmake_cmd = ['cmake', '.']
       rtn = self.get_library(os.path.join('third_party', 'zlib'), target,
                              configure=cmake_cmd,
-                             make=['cmake', '--build', '.', '--'],
-                             make_args=[])
+                             make=['cmake', '--build', '.', '--'])
     else:
       rtn = self.get_library(os.path.join('third_party', 'zlib'), target, make_args=['libz.a', target])
     self.cflags = old_args
