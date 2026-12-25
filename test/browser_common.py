@@ -679,6 +679,9 @@ def make_test_server(in_queue, out_queue, port):
   # Firefox browser security does not allow loading .mjs files if they
   # do not have the correct MIME type
   SimpleHTTPRequestHandler.extensions_map['.mjs'] = 'text/javascript'
+  # On Windows Python reads the type of .js files from the registry, where other
+  # programs may have changed it. Firefox does not run text/plain files in workers.
+  SimpleHTTPRequestHandler.extensions_map['.js'] = 'text/javascript'
 
   class TestServer(ThreadingHTTPServer):
     # A page can request many files at once, e.g. the worker script of each
