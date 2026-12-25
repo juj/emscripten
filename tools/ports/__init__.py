@@ -5,7 +5,6 @@
 
 import glob
 import hashlib
-import http.client
 import importlib.util
 import logging
 import os
@@ -15,7 +14,6 @@ import sys
 import time
 from inspect import signature
 from pathlib import Path
-from urllib.request import urlopen
 
 from tools import cache, config, shared, system_libs, utils
 from tools.settings import settings
@@ -352,6 +350,11 @@ class Ports:
     fullpath = fullname + '.' + ext
 
     def retrieve():
+      # Import these lazily, since they are slow to import, and this module is
+      # imported on every run of emcc, whereas ports are rarely downloaded.
+      import http.client
+      from urllib.request import urlopen
+
       # retrieve from remote server
       logger.info(f'retrieving port: {name} from {url}')
 
