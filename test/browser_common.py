@@ -461,6 +461,22 @@ def configure_test_browser():
 # which tells the web page, which then opens a window with the test. Doing
 # it this way then allows the page to close() itself when done.
 def make_test_server(in_queue, out_queue, port):
+  def wait_for_test(query):
+    """Wait for a moment for the next test to become available.
+
+    Returns None if there is no test yet, or if another harness page has been
+    opened in the meanwhile.
+    """
+    deadline = time.monotonic() + HARNESS_POLL_DURATION
+    while query == BrowserCore.harness_query:
+      try:
+        return in_queue.get_nowait()
+      except queue.Empty:
+        if time.monotonic() >= deadline:
+          break
+        time.sleep(0.01)
+    return None
+
   class TestServerHandler(SimpleHTTPRequestHandler):
     # Request header handler for default do_GET() path in
     # SimpleHTTPRequestHandler.do_GET(self) below.
@@ -594,14 +610,16 @@ def make_test_server(in_queue, out_queue, port):
       elif info.path == '/check':
         # Only serve the harness page that was opened last, see wait_for_harness().
         is_current = info.query == BrowserCore.harness_query
+        test = None
         if is_current:
           BrowserCore.harness_loaded.set()
+          test = wait_for_test(info.query)
         self.send_response(200)
         self.send_header('Content-type', 'text/html')
         self.end_headers()
-        if is_current and not in_queue.empty():
+        if test:
           # there is a new test ready to be served
-          url, dir = in_queue.get()
+          url, dir = test
           if common.EMTEST_VERBOSE:
             print('[queue command:', url, dir, ']')
           assert in_queue.empty(), 'should not be any blockage - one test runs at a time'
@@ -668,6 +686,11 @@ class HttpServerThread(threading.Thread):
     # Start the server's main loop (this blocks until shutdown() is called)
     self.server.serve_forever()
 
+
+# How long the server holds on to a /check request of the test harness page when
+# there is no test to run, in seconds. This lets the next test start immediately,
+# without the page having to send requests at a fast rate.
+HARNESS_POLL_DURATION = 1
 
 # This will hold the ID for each worker process if running in parallel mode,
 # otherwise None if running in non-parallel mode.
