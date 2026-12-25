@@ -228,9 +228,9 @@ def get_js_sym_info():
     return json.dumps(library_syms, separators=(',', ':'), indent=2)
 
   # Limit of the overall size of the cache.
-  # This code will get test coverage since a full test run of `other` or `core`
-  # generates ~1000 unique symbol lists.
-  file_content = emscripten.get_cached_file('symbol_lists', f'{content_hash}.json', generate_json, cache_limit=500)
+  # A full test run of a `core` suite generates ~500 unique symbol lists, so keep enough
+  # of them for a few suites, or else each suite would evict the lists of the others.
+  file_content = emscripten.get_cached_file('symbol_lists', f'{content_hash}.json', generate_json, cache_limit=3000)
   return json.loads(file_content)
 
 
