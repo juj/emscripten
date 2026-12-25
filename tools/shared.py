@@ -321,8 +321,13 @@ def env_with_node_in_path():
   return env
 
 
+@memoize
+def _run_node_version(*nodejs):
+  return utils.run_process([*nodejs, '--version'], stdout=PIPE).stdout.strip()
+
+
 def _get_node_version_pair(nodejs):
-  actual = utils.run_process([*nodejs, '--version'], stdout=PIPE).stdout.strip()
+  actual = _run_node_version(*nodejs)
   version = actual.removeprefix('v')
   version = version.split('-')[0].split('.')
   version = tuple(int(v) for v in version)
