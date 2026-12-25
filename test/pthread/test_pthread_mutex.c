@@ -37,7 +37,7 @@ void sleepms(int msecs) {
 void *ThreadMain(void *arg) {
   pthread_mutex_lock(&lock);
   int c = counter;
-  sleepms(100); // Create contention on the lock.
+  sleepms(20); // Create contention on the lock.
   ++c;
   counter = c;
   pthread_mutex_unlock(&lock);

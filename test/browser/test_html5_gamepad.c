@@ -102,6 +102,6 @@ int main() {
   emscripten_set_main_loop(mainloop, 10, 0);
 
   // Keep the page running for a moment.
-  emscripten_async_call(report_result, 0, 5000);
+  emscripten_async_call(report_result, 0, 1000);
   return 99;
 }

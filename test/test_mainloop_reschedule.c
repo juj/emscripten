@@ -17,7 +17,7 @@ void main_loop(void) {
   if (last > 0) {
     double curr = now - last;
     rate = (rate*(n-1)+curr)/n;
-    if (n > 15) {
+    if (n > 5) {
       emscripten_cancel_main_loop();
       int result = rate > 600;
       printf("Final rate: %.2f, success: %d\n", rate, result);

@@ -1721,7 +1721,7 @@ window.close = () => {
 
   @requires_graphics_hardware
   def test_glgears_long(self):
-    self.btest('hello_world_gles.c', expected='0', cflags=['-DLONGTEST', '-lGL', '-lglut', '-DANIMATE'])
+    self.btest('hello_world_gles.c', expected='0', cflags=['-DLONGTEST', '-DREPORT_INTERVAL=1', '-lGL', '-lglut', '-DANIMATE'])
 
   @requires_graphics_hardware
   @parameterized({
@@ -2569,7 +2569,7 @@ void *getBindBuffer() {
     'modularized': (['-sMODULARIZE'],),
   })
   def test_cpuprofiler_memoryprofiler(self, opts):
-    self.btest_exit('hello_world_gles.c', cflags=['-DLONGTEST=1', '-DTEST_MEMORYPROFILER_ALLOCATIONS_MAP=1', '--cpuprofiler', '--memoryprofiler', '-lGL', '-lglut', '-DANIMATE'] + opts)
+    self.btest_exit('hello_world_gles.c', cflags=['-DLONGTEST=1', '-DREPORT_INTERVAL=1', '-DTEST_MEMORYPROFILER_ALLOCATIONS_MAP=1', '--cpuprofiler', '--memoryprofiler', '-lGL', '-lglut', '-DANIMATE'] + opts)
 
   @also_with_proxy_to_pthread
   def test_memoryprofiler_heap_end(self):

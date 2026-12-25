@@ -428,7 +428,7 @@ int main() {
   emscripten_exit_with_live_runtime();
 #else
   // Keep the page running for a moment.
-  emscripten_async_call(test_done, 0, 5000);
+  emscripten_async_call(test_done, 0, 1000);
 #endif
   return 0;
 }

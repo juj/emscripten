@@ -60,6 +60,11 @@
 #define VERTICES_PER_TOOTH 34
 #define GEAR_VERTEX_STRIDE 6
 
+/* How often to print the frame rate, in seconds. */
+#ifndef REPORT_INTERVAL
+#define REPORT_INTERVAL 5
+#endif
+
 /**
  * Struct describing the vertices in triangle strip
  */
@@ -626,7 +631,7 @@ gears_idle(void)
 
    if (tRate0 < 0.0)
       tRate0 = t;
-   if (t - tRate0 >= 5.0) {
+   if (t - tRate0 >= REPORT_INTERVAL) {
       GLfloat seconds = t - tRate0;
       GLfloat fps = frames / seconds;
       printf("%d frames in %3.1f seconds = %6.3f FPS\n", frames, seconds,

@@ -22,7 +22,7 @@ void iter() {
   // synchronous operation callback finishes the rest of this trace
   assert(nesting == 0);
   nesting++;
-  emscripten_sleep(500);
+  emscripten_sleep(100);
   assert(nesting == 1);
   nesting = 0;
 

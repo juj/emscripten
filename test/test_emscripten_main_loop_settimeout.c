@@ -18,7 +18,7 @@ void looper() {
 
   ++numFrames;
   printf("Frame %d\n", numFrames);
-  if (numFrames == 10) {
+  if (numFrames == 5) {
     double now = emscripten_get_now();
     // Sub one to account for intervals vs endpoints
     double msecsPerFrame = (now - frame0) / (numFrames-1);

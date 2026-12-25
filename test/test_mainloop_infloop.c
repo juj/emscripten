@@ -28,7 +28,7 @@ void loop(void) {
 void inner() {
   inners++;
   printf("inner: mains, inners, nevers, loops: %d, %d, %d, %d\n", mains, inners, nevers, loops);
-  emscripten_set_main_loop(loop, 1, 1);
+  emscripten_set_main_loop(loop, 10, 1);
   nevers++;
 }
 

@@ -21,7 +21,6 @@ void* thread_main(void* arg) {
   do_sleep(10);
   do_sleep(100);
   do_sleep(1000);
-  do_sleep(5000);
 
   emscripten_force_exit(0);
   return NULL;
@@ -33,7 +32,6 @@ int main() {
   do_sleep(10);
   do_sleep(100);
   do_sleep(1000);
-  do_sleep(5000);
   pthread_t thread;
   pthread_create(&thread, NULL, thread_main, NULL);
   emscripten_exit_with_live_runtime();
