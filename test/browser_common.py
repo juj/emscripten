@@ -351,25 +351,124 @@ class ChromeConfig:
 
 # Firefox contacts many online services on its own (push notifications, remote
 # settings, captive portal detection, updates, new tab page content etc.), and the
-# set of services varies by version. Block them all by sending everything except
-# localhost to a proxy that does not exist.
+# set of services varies by version. Turn off the known ones, and block the rest by
+# sending everything except localhost to a proxy that does not exist.
+# These are not part of emrun.FIREFOX_PREFS, since pages that are run with emrun may
+# need the network.
 FIREFOX_OFFLINE_PREFS = '''
-// Use the manually configured proxy below
+// Use the proxy that is configured with the prefs below
+// (Added in Firefox 1.0, https://github.com/mozilla-firefox/firefox/commit/c4cc52826abd53e1121e4234d719cfd89ce58093)
 user_pref("network.proxy.type", 1);
-// Nothing listens on port 9 (the discard protocol)
+
+// Send HTTP requests to a proxy that does not exist (nothing listens on port 9, the discard protocol)
+// (Added in Firefox 1.0, https://github.com/mozilla-firefox/firefox/commit/c4cc52826abd53e1121e4234d719cfd89ce58093)
 user_pref("network.proxy.http", "127.0.0.1");
+
+// Send HTTP requests to a proxy that does not exist (nothing listens on port 9, the discard protocol)
+// (Added in Firefox 1.0, https://github.com/mozilla-firefox/firefox/commit/c4cc52826abd53e1121e4234d719cfd89ce58093)
 user_pref("network.proxy.http_port", 9);
+
+// Send HTTPS requests to a proxy that does not exist
+// (Added in Firefox 1.0, https://github.com/mozilla-firefox/firefox/commit/c4cc52826abd53e1121e4234d719cfd89ce58093)
 user_pref("network.proxy.ssl", "127.0.0.1");
+
+// Send HTTPS requests to a proxy that does not exist
+// (Added in Firefox 1.0, https://github.com/mozilla-firefox/firefox/commit/c4cc52826abd53e1121e4234d719cfd89ce58093)
 user_pref("network.proxy.ssl_port", 9);
+
+// Connect directly to the test server
+// (Added in Firefox 1.0, https://github.com/mozilla-firefox/firefox/commit/c4cc52826abd53e1121e4234d719cfd89ce58093)
 user_pref("network.proxy.no_proxies_on", "localhost, 127.0.0.1");
-// Don't let the browser's own requests connect directly when the proxy fails
-user_pref("network.proxy.failover_direct", false);
-user_pref("network.proxy.allow_bypass", false);
+
+// Don't download lists of malware sites
+// (Added in Firefox 3, https://bugzil.la/389501)
+user_pref("browser.safebrowsing.malware.enabled", false);
+
+// Don't look up downloaded files from an online service
+// (Added in Firefox 34, https://bugzil.la/1057848)
+user_pref("browser.safebrowsing.downloads.enabled", false);
+
 // Don't keep a connection open to the push notification service
+// (Added in Firefox 40, https://bugzil.la/1038811)
 user_pref("dom.push.connection.enabled", false);
-// Don't check if there is an internet connection
+
+// Don't check if there is a captive portal between the browser and the internet
+// (Added in Firefox 42, https://bugzil.la/1048131)
 user_pref("network.captive-portal-service.enabled", false);
+
+// Don't download the tracking protection lists
+// (Added in Firefox 43, https://bugzil.la/1198030)
+user_pref("browser.safebrowsing.provider.mozilla.updateURL", "");
+
+// Don't download lists of blocked plugin content
+// (Added in Firefox 47, https://bugzil.la/1237198)
+user_pref("browser.safebrowsing.blockedURIs.enabled", false);
+
+// Don't download blocklists, search engine configuration, experiments etc. from Remote Settings.
+// Beta and release versions only obey this pref if launch_env() below is also used.
+// (Added in Firefox 49, https://bugzil.la/1266235)
+user_pref("services.settings.server", "data:,#remote-settings-dummy/v1");
+
+// Don't download lists of phishing sites
+// (Added in Firefox 50, https://bugzil.la/1025965)
+user_pref("browser.safebrowsing.phishing.enabled", false);
+
+// Don't download the OpenH264 and Widevine media plugins. (Clearing media.gmp-manager.url is not enough, since
+// Firefox then downloads them from built-in addresses)
+// (Added in Firefox 52, https://bugzil.la/1267495)
+user_pref("media.gmp-manager.updateEnabled", false);
+
+// Don't show sponsored stories on the new tab page
+// (Added in Firefox 58, https://bugzil.la/1407657)
+user_pref("browser.newtabpage.activity-stream.showSponsored", false);
+
+// Don't run Normandy experiments
+// (Added in Firefox 60, https://bugzil.la/1436113. Removed in Firefox 163, https://bugzil.la/2084356)
+user_pref("app.normandy.enabled", false);
+
+// Don't update the built-in system add-ons
+// (Added in Firefox 62, https://bugzil.la/1428459)
+user_pref("extensions.systemAddon.update.enabled", false);
+
+// Don't check if IPv4, IPv6 and DNS connections to the internet work
+// (Added in Firefox 65, https://bugzil.la/1460537)
 user_pref("network.connectivity-service.enabled", false);
+
+// Don't ask an online service which country the browser is in
+// (Added in Firefox 78, https://bugzil.la/1627538)
+user_pref("browser.region.network.url", "");
+
+// Don't download stories for the new tab page
+// (Added in Firefox 78, https://bugzil.la/1446276)
+user_pref("browser.newtabpage.activity-stream.feeds.system.topstories", false);
+
+// Don't show sponsored sites on the new tab page
+// (Added in Firefox 83, https://bugzil.la/1668473)
+user_pref("browser.newtabpage.activity-stream.showSponsoredTopSites", false);
+
+// Don't download the list of sponsored sites for the new tab page
+// (Added in Firefox 90, https://bugzil.la/1707700)
+user_pref("browser.topsites.contile.enabled", false);
+
+// Don't let the browser's own requests connect directly when the proxy fails
+// (Added in Firefox 91, https://bugzil.la/1720221)
+user_pref("network.proxy.failover_direct", false);
+
+// Don't let the browser's own requests bypass the proxy
+// (Added in Firefox 95, https://bugzil.la/1732792)
+user_pref("network.proxy.allow_bypass", false);
+
+// Don't update any of the Safe Browsing lists
+// (Added in Firefox 98, https://bugzil.la/1371576)
+user_pref("browser.safebrowsing.update.enabled", false);
+
+// Don't send the daily usage ping
+// (Added in Firefox 136, https://bugzil.la/1921218)
+user_pref("datareporting.usage.uploadEnabled", false);
+
+// Don't download content for the widgets on the new tab page
+// (Added in Firefox 147, https://bugzil.la/1999208)
+user_pref("browser.newtabpage.activity-stream.widgets.enabled", false);
 '''
 
 
@@ -382,6 +481,12 @@ class FirefoxConfig:
   @staticmethod
   def configure(data_dir):
     utils.write_file(os.path.join(data_dir, 'user.js'), emrun.FIREFOX_PREFS + FIREFOX_OFFLINE_PREFS)
+
+  @staticmethod
+  def launch_env():
+    # Let the services.settings.server pref take effect also in beta and release
+    # versions. (Added in Firefox 99, https://bugzil.la/1758645)
+    return {**os.environ, 'MOZ_REMOTE_SETTINGS_DEVTOOLS': '1'}
 
   @staticmethod
   def open_url_args(url):
@@ -921,6 +1026,11 @@ class BrowserCore(RunnerCore):
       else:
         cls.browser_restart()
 
+  @staticmethod
+  def get_launch_env(config):
+    """Return the environment to launch the browser in, or None for the current one."""
+    return config.launch_env() if hasattr(config, 'launch_env') else None
+
   @classmethod
   def browser_open(cls, url):
     assert has_browser()
@@ -974,7 +1084,7 @@ class BrowserCore(RunnerCore):
     if (WINDOWS and is_firefox()) or is_safari():
       cls.launch_browser_harness_with_proc_snapshot_workaround(parallel_harness, config, browser_args, url)
     else:
-      cls.browser_procs = [subprocess.Popen(browser_args + config.open_url_args(url))]
+      cls.browser_procs = [subprocess.Popen(browser_args + config.open_url_args(url), env=cls.get_launch_env(config))]
 
   @classmethod
   def launch_browser_harness_with_proc_snapshot_workaround(cls, parallel_harness, config, browser_args, url):
@@ -993,7 +1103,7 @@ class BrowserCore(RunnerCore):
         procs_before = list_processes_by_name(config.executable_name)
 
       # Browser launch
-      cls.browser_procs = [subprocess.Popen(browser_args + config.open_url_args(url))]
+      cls.browser_procs = [subprocess.Popen(browser_args + config.open_url_args(url), env=cls.get_launch_env(config))]
 
       # Give the browser time to spawn its subprocesses. Use an increasing
       # timeout as a crude way to account for system load.
