@@ -785,6 +785,8 @@ class BrowserCore(RunnerCore):
 
   unresponsive_tests = 0
   num_tests_ran = 0
+  # The contents of report_result.o for each set of flags that it was built with.
+  report_result_objects: dict[tuple[str, ...], bytes] = {}
   # Set once the most recently launched browser has loaded the test harness page.
   harness_loaded = threading.Event()
   # The query string of the test harness page that was opened last.
@@ -1068,6 +1070,18 @@ class BrowserCore(RunnerCore):
       time.sleep(5)
       print('(moving on..)')
 
+  def build_report_result(self, cflags):
+    """Compile report_result.c to report_result.o in the current directory.
+
+    Most tests build this file with the same few sets of flags, so reuse the
+    object files that were built by the previous tests in this process.
+    """
+    key = tuple(cflags)
+    if key not in self.report_result_objects:
+      self.run_process([EMCC, '-c', '-I' + TEST_ROOT, test_file('report_result.c')] + cflags)
+      self.report_result_objects[key] = read_binary('report_result.o')
+    utils.write_binary('report_result.o', self.report_result_objects[key])
+
   def compile_btest(self, filename, cflags, reporting=Reporting.FULL):
     # Avoid modifying the caller's list in place so we don't accumulate duplicate flags on retry.
     cflags = list(cflags)
@@ -1082,8 +1096,7 @@ class BrowserCore(RunnerCore):
       if reporting == Reporting.FULL:
         # If C reporting (i.e. the REPORT_RESULT macro) is required we
         # also include report_result.c and force-include report_result.h
-        self.run_process([EMCC, '-c', '-I' + TEST_ROOT,
-                          test_file('report_result.c')] + self.get_cflags(compile_only=True) + (['-fPIC'] if '-fPIC' in cflags else []))
+        self.build_report_result(self.get_cflags(compile_only=True) + (['-fPIC'] if '-fPIC' in cflags else []))
         cflags += ['report_result.o', '-include', test_file('report_result.h')]
     if EMTEST_BROWSER == 'node':
       cflags.append('-DEMTEST_NODE')
