@@ -51,6 +51,6 @@ int main() {
       Module['firstGLContextExt'].loseContext();
     }, context);
 
-  emscripten_async_call(finish, 0, 3000);
+  emscripten_async_call(finish, 0, 1000);
   return 99;
 }

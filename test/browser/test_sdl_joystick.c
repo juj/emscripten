@@ -58,7 +58,7 @@ void main_2(void* arg);
 int main() {
   SDL_Init(SDL_INIT_VIDEO | SDL_INIT_JOYSTICK);
   SDL_Surface *screen = SDL_SetVideoMode(600, 450, 32, SDL_HWSURFACE);
-  emscripten_async_call(main_2, NULL, 3000); // avoid startup delays and intermittent errors
+  emscripten_async_call(main_2, NULL, 100); // avoid startup delays and intermittent errors
   // Return code ignored since emscripten_async_call keeps the runtime alive
   return 99;
 }

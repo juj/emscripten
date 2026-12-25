@@ -117,7 +117,7 @@ int main() {
   glfwMakeContextCurrent(g_window);
   glfwSetJoystickCallback(joystick_callback);
 
-  emscripten_async_call(main_2, NULL, 3000); // avoid startup delays and intermittent errors
+  emscripten_async_call(main_2, NULL, 100); // avoid startup delays and intermittent errors
 
 #ifndef __EMSCRIPTEN__
   while (!glfwWindowShouldClose(window)) {
