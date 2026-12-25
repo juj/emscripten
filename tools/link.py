@@ -2478,7 +2478,10 @@ def generate_traditional_runtime_html(target, js_target, wasm_target):
     # name, but the normal one does not support that currently
     exit_with_error('customizing EXPORT_NAME requires that the HTML be customized to use that name (see https://github.com/emscripten-core/emscripten/issues/10086)')
 
-  shell = building.read_and_preprocess(options.shell_html)
+  if options.shell_html == DEFAULT_SHELL_HTML:
+    shell = emscripten.preprocess_shell_cached(options.shell_html)
+  else:
+    shell = building.read_and_preprocess(options.shell_html)
   if '{{{ SCRIPT }}}' not in shell:
     exit_with_error('HTML shell must contain {{{ SCRIPT }}}, see html/shell.html for an example')
 

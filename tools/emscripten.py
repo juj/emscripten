@@ -377,6 +377,24 @@ def get_cached_file(filetype, filename, generator, cache_limit, has_warnings=Non
 
 
 @ToolchainProfiler.profile()
+def preprocess_shell_cached(filename):
+  """Preprocess an HTML shell file, reusing the cached result of an earlier link if possible.
+
+  This must only be used with files that do not include other files, since those
+  would not be part of the cache key.
+  """
+  skip_settings = {'PRE_JS_FILES', 'POST_JS_FILES'}
+  content = json.dumps(settings.external_dict(skip_keys=skip_settings), sort_keys=True)
+  # Also, include the preprocessor code itself, in case it gets locally modified.
+  files = glob.glob(utils.path_from_root('src/*.mjs'))
+  files.append(utils.path_from_root('tools/preprocessor.mjs'))
+  for f in [filename, *sorted(files)]:
+    content += utils.read_file(f)
+  content_hash = hashlib.sha1(content.encode('utf-8')).hexdigest()
+  return get_cached_file('shell_html', f'{content_hash}.html', lambda: building.read_and_preprocess(filename), cache_limit=3000)
+
+
+@ToolchainProfiler.profile()
 def compile_javascript_cached():
   # Avoiding using the cache when generating struct info since
   # this step is performed while the cache is locked.
