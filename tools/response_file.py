@@ -97,8 +97,10 @@ def expand_response_file(arg, _seen=frozenset()):
   except (ValueError, LookupError): # UnicodeDecodeError is a subclass of ValueError, and Python raises either a ValueError or a UnicodeDecodeError on decode errors. LookupError is raised if guessed encoding is not an encoding.
     if DEBUG:
       logging.warning(f'failed to parse response file {response_filename} with guessed encoding "{guessed_encoding}". Trying default system encoding...')
-    # If that fails, try with the Python default locale.getpreferredencoding()
-    with open(response_filename, encoding=None) as f:
+    # If that fails, try with the encoding of the system.  Python's default,
+    # encoding=None, is always UTF-8 here since the compiler launchers run Python
+    # with -X utf8.
+    with open(response_filename, encoding='locale') as f:
       args = f.read()
 
   args = shlex.split(args)
