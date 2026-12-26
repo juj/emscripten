@@ -12,6 +12,7 @@ import re
 import shlex
 import shutil
 import subprocess
+import sys
 import textwrap
 from enum import IntEnum, auto
 from glob import iglob
@@ -103,11 +104,27 @@ def clean_env():
   return safe_env
 
 
+def skip_launcher(cmd):
+  """Run the compiler without its launcher, which does nothing but start python, optionally via ccache.
+
+  This matters since building all system libraries can take thousands of commands.  Keep the
+  result in sync with the launchers: `run_python_compiler.sh` and `pylauncher.c`.
+  """
+  if cmd[0] not in {shared.EMCC, shared.EMXX}:
+    return cmd
+  python = [os.environ.get('EMSDK_PYTHON') or sys.executable, '-E']
+  if utils.WINDOWS:
+    python += ['-X', 'utf8']
+  ccache = ['ccache'] if os.environ.get('_EMCC_CCACHE') else []
+  return ccache + python + [utils.unsuffixed(cmd[0]) + '.py'] + cmd[1:]
+
+
 def run_build_commands(commands, num_inputs, cwd=None):
   # Before running a set of build commands make sure the common sysroot
   # headers are installed.  This prevents each sub-process from attempting
   # to setup the sysroot itself.
   ensure_sysroot()
+  commands = [skip_launcher(cmd) for cmd in commands]
   start_time = time()
   shared.run_multiple_processes(commands, env=clean_env(), cwd=cwd)
   logger.info(f'compiled {num_inputs} inputs in {time() - start_time:.2f}s')
