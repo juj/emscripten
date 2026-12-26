@@ -5,7 +5,6 @@
 
 import glob
 import hashlib
-import http.client
 import importlib.util
 import logging
 import os
@@ -15,7 +14,6 @@ import sys
 import time
 from inspect import signature
 from pathlib import Path
-from urllib.request import urlopen
 
 from tools import cache, config, shared, system_libs, utils
 from tools.settings import settings
@@ -30,6 +28,8 @@ ports_needed: set[str] = set()
 # Variant builds that we want to support for certain ports
 # {variant_name: (port_name, extra_settings)}
 port_variants: dict[str, tuple] = {}
+
+ports_loaded = False
 
 ports_dir = os.path.dirname(os.path.abspath(__file__))
 
@@ -137,6 +137,15 @@ def validate_port(port):
 
 @ToolchainProfiler.profile()
 def read_ports():
+  """Load all ports, unless already done.
+
+  This is not done on import since it is slow, and most compilations use no ports.
+  """
+  global ports_loaded
+  if ports_loaded:
+    return
+  ports_loaded = True
+
   for filename in os.listdir(ports_dir):
     if not filename.endswith('.py') or filename == '__init__.py':
       continue
@@ -352,6 +361,10 @@ class Ports:
     fullpath = fullname + '.' + ext
 
     def retrieve():
+      # Imported here since these take a long time to import, and are only needed when downloading.
+      import http.client
+      from urllib.request import urlopen
+
       # retrieve from remote server
       logger.info(f'retrieving port: {name} from {url}')
 
@@ -608,6 +621,7 @@ def handle_use_port_arg(settings, arg, error_handler=None):
   if not error_handler:
     def error_handler(message):
       handle_use_port_error(arg, message)
+  read_ports()
   name, options = split_port_options(arg)
   if name.endswith('.py'):
     port_file_path = name
@@ -623,7 +637,18 @@ def handle_use_port_arg(settings, arg, error_handler=None):
   return name
 
 
+def is_any_port_requested(settings):
+  """Return False if surely no port is needed. Does not need the ports to be loaded.
+
+  Ports are requested either via `--use-port` or via their `USE_xxx` setting.
+  """
+  return bool(ports_needed) or any(key.startswith('USE_') and value != settings.defaults[key] for key, value in settings.dict().items())
+
+
 def get_needed_ports(settings, cflags_only=False):
+  if not is_any_port_requested(settings):
+    return OrderedSet([])
+  read_ports()
   # Start with directly needed ports, and transitively add dependencies
   needed = OrderedSet(get_port_by_name(p.name) for p in ports if p.needed(settings))
   resolve_dependencies(needed, settings, cflags_only)
@@ -689,6 +714,7 @@ def add_cflags(args, settings):
 
 
 def show_ports():
+  read_ports()
   sorted_ports = sorted(ports, key=lambda p: p.name)
   print('Available official ports:')
   for port in sorted_ports:
@@ -698,6 +724,3 @@ def show_ports():
   for port in sorted_ports:
     if port.is_contrib:
       print('   ', port.show())
-
-
-read_ports()
