@@ -67,7 +67,7 @@ def main():
     sys.argv = [*old_argv, '-i']
     return coverage.cmdline.main()
 
-  if sys.argv[1] == '-E':
+  while len(sys.argv) > 2 and sys.argv[1] in {'-E', '-S'}:
     sys.argv.pop(1)
 
   # If argv[1] is an emscripten command rather than a python script path, resolve it

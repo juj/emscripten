@@ -112,7 +112,7 @@ def skip_launcher(cmd):
   """
   if cmd[0] not in {shared.EMCC, shared.EMXX}:
     return cmd
-  python = [os.environ.get('EMSDK_PYTHON') or sys.executable, '-E']
+  python = [os.environ.get('EMSDK_PYTHON') or sys.executable, '-E', '-S']
   if utils.WINDOWS:
     python += ['-X', 'utf8']
   ccache = ['ccache'] if os.environ.get('_EMCC_CCACHE') else []
