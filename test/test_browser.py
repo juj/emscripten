@@ -1350,6 +1350,21 @@ window.close = () => {
       time.sleep(0.1)
       self.run_browser('test.html', '/report_result?ok', timeout=10, extra_tries=0)
 
+  # Test that files are served from the directory of the current test, even if the
+  # browser opened the connection already when the previous test was running.
+  def test_browser_harness_early_connection(self):
+    with socket.create_connection(('127.0.0.1', self.PORT)) as s:
+      # Give the server time to accept the connection.
+      time.sleep(0.2)
+      os.mkdir('next_test')
+      create_file('next_test/hello.txt', 'hello')
+      with common.chdir('next_test'):
+        s.sendall(b'GET /hello.txt HTTP/1.0\r\n\r\n')
+        with s.makefile('rb') as f:
+          response = f.read().decode()
+    self.assertContained('200 OK', response)
+    self.assertContained('hello', response)
+
   def test_fflush(self):
     self.btest('test_fflush.cpp', '0', cflags=['-sEXIT_RUNTIME', '--shell-file', test_file('test_fflush.html')], reporting=Reporting.NONE)
 

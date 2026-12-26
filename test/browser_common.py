@@ -658,6 +658,13 @@ def make_test_server(in_queue, out_queue, port):
       else:
         return SimpleHTTPRequestHandler.send_head(self)
 
+    def translate_path(self, path):
+      # Python looks up the directory to serve when the browser connects, instead of
+      # when it sends a request. Browsers may open spare connections ahead of time, and
+      # then use them only after the next test has started in another directory.
+      self.directory = os.getcwd()
+      return super().translate_path(path)
+
     # Add COOP, COEP, CORP, and no-caching headers
     def end_headers(self):
       self.send_header('Accept-Ranges', 'bytes')
