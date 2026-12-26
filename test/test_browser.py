@@ -1322,7 +1322,9 @@ window.close = () => {
     # Capture the expected warning, so that it is not printed and mistaken for a
     # real failure to load the page.
     with self.assertLogs('common', level='WARNING') as logs:
-      with mock.patch.object(type(self), 'BROWSER_LAUNCH_TIMEOUT', 5):
+      # Disable the periodic browser restart, since that would load the page.
+      with mock.patch.object(type(self), 'BROWSER_LAUNCH_TIMEOUT', 5), \
+           mock.patch('browser_common.restart_browser_every_n_tests', return_value=0):
         self.run_browser('test.html', '/report_result?ok')
     self.assertContained('The browser did not load the test harness page', '\n'.join(logs.output))
 
