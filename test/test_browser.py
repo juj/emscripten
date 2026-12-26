@@ -1346,6 +1346,8 @@ window.close = () => {
       time.sleep(0.2)
       for s in connections:
         s.close()
+      # The server does not see immediately that the connections were closed.
+      time.sleep(0.1)
       self.run_browser('test.html', '/report_result?ok', timeout=10, extra_tries=0)
 
   def test_fflush(self):
