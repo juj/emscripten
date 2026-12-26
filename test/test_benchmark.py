@@ -47,7 +47,9 @@ from tools.utils import run_process
 # 3: 1 second
 # 4: 5 seconds
 # 5: 10 seconds
-DEFAULT_ARG = '4'
+DEFAULT_ARG = os.environ.get('EMTEST_BENCHMARK_LEVEL', '4')
+if DEFAULT_ARG not in ('0', '1', '2', '3', '4', '5'):
+  raise Exception(f'invalid EMTEST_BENCHMARK_LEVEL "{DEFAULT_ARG}", expected 0-5')
 
 EMTEST_REPS = int(os.environ.get('EMTEST_REPS', '5'))
 
@@ -78,6 +80,12 @@ def print_result(text='', end='\n'):
   os.write(1, bytes(text + end, 'utf-8'))
 
 
+def by_level(level1, level2, level3, level4, level5):
+  """Pick the workload of a benchmark that does not take DEFAULT_ARG as an argument."""
+  # These benchmarks can not skip all work, so level 0 does the least there is.
+  return (level1, level1, level2, level3, level4, level5)[int(DEFAULT_ARG)]
+
+
 class Benchmarker(ABC):
   # Whether to record statistics. Set by SizeBenchmarker.
   record_stats = False
@@ -98,6 +106,9 @@ class Benchmarker(ABC):
   @abstractmethod
   def get_output_files(self):
     pass
+
+  def reuse_build(self, built):  # ruff: ignore[unused-method-argument]
+    return None
 
   def bench(self, args, reps=EMTEST_REPS, output_parser=None, expected_output=None):
     self.times = []
@@ -300,6 +311,15 @@ class EmscriptenBenchmarker(Benchmarker):
     self.cmd = cmd
     run_process(cmd, env=self.env)
     self.filename = final
+
+  def reuse_build(self, built):
+    """Use the output of an earlier benchmarker if it was built in the same way."""
+    for other in built:
+      if isinstance(other, EmscriptenBenchmarker) and (other.cflags, other.env) == (self.cflags, self.env):
+        self.filename = other.filename
+        self.cmd = other.cmd
+        return other
+    return None
 
   def run(self, args):
     return jsrun.run_js(self.filename, engine=self.engine, args=args, stderr=subprocess.STDOUT)
@@ -509,23 +529,27 @@ class benchmark(common.RunnerCore):
 
     print_result()
     baseline = None
+    built = []
     for b in benchmarkers:
       if skip_benchmarkers and b.name in skip_benchmarkers:
         continue
-      if not b.run:
-        # If we won't run the benchmark, we don't need repetitions.
-        reps = 0
       print_result(f'Running benchmarker: {b.__class__.__name__}: {b.name}')
       t1 = time.time()
-      b.build(self, filename, shared_args, emcc_args, native_args, native_exec, lib_builder)
+      reused = b.reuse_build(built)
+      if reused:
+        print_result(f'        (same build as {reused.name})')
+      else:
+        b.build(self, filename, shared_args, emcc_args, native_args, native_exec, lib_builder)
+        built.append(b)
       build_time = time.time() - t1
-      b.bench(args, reps, output_parser, expected_output)
+      # If we won't run the benchmark, we don't need repetitions.
+      b.bench(args, reps if b.run else 0, output_parser, expected_output)
       size_stats = b.display(baseline)
       if size_stats:
         self.add_stats(name, size_stats, units='bytes')
         self.add_stats(name, [{'value': 'compile_time', 'measurement': build_time}], units='s')
-      if not baseline:
-        # Use the first benchmarker as the baseline.  Other benchmarkers can then
+      if not baseline and b.times:
+        # Use the first benchmarker that runs as the baseline.  Other benchmarkers can then
         # report relative performance compared to this.
         baseline = b
 
@@ -541,10 +565,10 @@ class benchmark(common.RunnerCore):
     })
 
   @parameterized({
-    '': (False,),
+    '': (True,),
     # Also interesting to test it without the printfs which allow checking the output. Without
     # printf, code size is dominated by the runtime itself (the compiled code is just a few lines).
-    'nocheck': (True,),
+    'nocheck': (False,),
   })
   def test_primes(self, check):
     src = r'''
@@ -582,6 +606,9 @@ class benchmark(common.RunnerCore):
         }
 #ifdef CHECK
         printf("lastprime: %d.\n", curri-1);
+#else
+        // Use the result, or the compiler removes the whole loop.
+        volatile int lastprime = curri-1;
 #endif
         return 0;
       }
@@ -966,7 +993,7 @@ class benchmark(common.RunnerCore):
                        output_parser=output_parser,
                        # Not minimal because this uses functions in library_browsers.js
                        emcc_args=['-sMINIMAL_RUNTIME=0'],
-                       shared_args=['-DBUILD_FOR_SHELL', '-I' + test_file('benchmark')])
+                       shared_args=[f'-DTOTAL_RUNS={by_level(100, 300, 500, 1000, 2000)}', '-DBUILD_FOR_SHELL', '-I' + test_file('benchmark')])
 
   # Benchmarks the synthetic performance of calling function pointers.
   @non_core
@@ -977,7 +1004,7 @@ class benchmark(common.RunnerCore):
                        output_parser=output_parser,
                        # Not minimal because this uses functions in library_browsers.js
                        emcc_args=['-sMINIMAL_RUNTIME=0'],
-                       shared_args=['-DBENCHMARK_FUNCTION_POINTER=1', '-DBUILD_FOR_SHELL', '-I' + test_file('benchmark')])
+                       shared_args=[f'-DTOTAL_RUNS={by_level(100, 300, 500, 1000, 2000)}', '-DBENCHMARK_FUNCTION_POINTER=1', '-DBUILD_FOR_SHELL', '-I' + test_file('benchmark')])
 
   # Benchmarks the synthetic performance of calling "foreign" JavaScript functions.
   @non_core
@@ -988,14 +1015,16 @@ class benchmark(common.RunnerCore):
                        output_parser=output_parser,
                        # Not minimal because this uses functions in library_browsers.js
                        emcc_args=['--js-library', test_file('benchmark/benchmark_ffis.js'), '-sMINIMAL_RUNTIME=0'],
-                       shared_args=['-DBENCHMARK_FOREIGN_FUNCTION=1', '-DBUILD_FOR_SHELL', '-I' + test_file('benchmark')])
+                       shared_args=[f'-DTOTAL_RUNS={by_level(100, 100, 200, 1000, 2000)}', '-DBENCHMARK_FOREIGN_FUNCTION=1', '-DBUILD_FOR_SHELL', '-I' + test_file('benchmark')])
 
   def test_embind(self):
     self.do_benchmarkf('embind', 'benchmark/benchmark_embind.cpp', 'done',
+                       shared_args=[f'-DITERATIONS={by_level(100_000, 250_000, 500_000, 1_000_000, 2_000_000)}'],
                        emcc_args=['-lembind',
                                   '--js-library', test_file('benchmark/benchmark_embind.js'),
                                   '-sEXPORTED_RUNTIME_METHODS=HEAP8',
-                                  '-sSTACK_SIZE=1MB'],
+                                  # More than 100,000 smart pointers
+                                  '-sSTACK_SIZE=2MB'],
                        skip_benchmarkers=['clang', 'gcc'])
 
   @non_core
@@ -1061,12 +1090,13 @@ class benchmark(common.RunnerCore):
   def test_malloc_multithreading(self):
     # Multithreaded malloc test. For emcc we use mimalloc here.
     # TODO measure with different numbers of cores and not fixed 4
-    self.do_benchmarkf('malloc_multithreading', 'other/test_malloc_multithreading.c', 'Done.', shared_args=['-DWORKERS=4', '-pthread'], emcc_args=['-sEXIT_RUNTIME', '-sMALLOC=mimalloc', '-sMINIMAL_RUNTIME=0', '-sINITIAL_MEMORY=512MB'])
+    total = by_level(10_000_000, 30_000_000, 50_000_000, 100_000_000, 200_000_000)
+    self.do_benchmarkf('malloc_multithreading', 'other/test_malloc_multithreading.c', 'Done.', shared_args=['-DWORKERS=4', f'-DTOTAL={total}', '-pthread'], emcc_args=['-sEXIT_RUNTIME', '-sMALLOC=mimalloc', '-sMINIMAL_RUNTIME=0', '-sINITIAL_MEMORY=512MB'])
 
   def test_matrix_multiply(self):
     def output_parser(output):
       return float(re.search(r'Total elapsed: ([\d\.]+)', output).group(1))
-    self.do_benchmarkf('matrix_multiply', 'matrix_multiply.cpp', 'Total elapsed:', output_parser=output_parser, shared_args=['-I' + test_file('benchmark')])
+    self.do_benchmarkf('matrix_multiply', 'matrix_multiply.cpp', 'Total elapsed:', output_parser=output_parser, shared_args=[f'-DNUM_FRAMES={by_level(1, 2, 4, 10, 20)}', '-I' + test_file('benchmark')])
 
   def lua(self, benchmark, expected, output_parser=None):
     self.cflags.remove('-Werror')
@@ -1105,7 +1135,7 @@ class benchmark(common.RunnerCore):
       return self.get_library(os.path.join('third_party', 'zlib'), os.path.join('libz.a'),
                               configure=['cmake', '-DCMAKE_POLICY_VERSION_MINIMUM=3.5', '-DBUILD_SHARED_LIBS=OFF', '.'],
                               make=['cmake', '--build', '.', '--'],
-                              make_args=[], native=native, cache_name_extra=name, env_init=env_init)
+                              native=native, cache_name_extra=name, env_init=env_init)
 
     self.do_benchmarkf('zlib', 'benchmark/test_zlib_benchmark.c', 'ok.',
                        shared_args=['-I' + test_file('third_party/zlib')], lib_builder=lib_builder)
@@ -1118,7 +1148,10 @@ class benchmark(common.RunnerCore):
       iters_sec = re.search(r'Iterations/Sec   : ([\d\.]+)', output).group(1)
       return 100000.0 / float(iters_sec)
 
-    self.do_benchmarkf('coremark', 'third_party/coremark/core_main.c', 'Correct operation validated.', shared_args=['-I' + test_file('third_party/coremark')], lib_builder=lib_builder, output_parser=output_parser)
+    # The official rules of CoreMark require at least 10 seconds.
+    self.do_benchmarkf('coremark', 'third_party/coremark/core_main.c', 'Correct operation validated.',
+                       shared_args=[f'-DMIN_RUN_SECS={by_level(1, 1, 2, 10, 20)}', '-I' + test_file('third_party/coremark')],
+                       lib_builder=lib_builder, output_parser=output_parser)
 
   def test_zzz_box2d(self):
     def lib_builder(name, native, env_init):
@@ -1216,7 +1249,13 @@ class benchmark(common.RunnerCore):
       if '-m64' in env_init.get('CFLAGS', ''):
         env_init['CPPFLAGS'] = '-m64'
         env_init['LDFLAGS'] = '-m64'
-      return self.get_poppler_library(env_init=env_init)
+      # get_poppler_library() adds to self.cflags, which would make the next
+      # benchmarker miss the library cache.
+      old_cflags = self.cflags.copy()
+      try:
+        return self.get_poppler_library(env_init=env_init)
+      finally:
+        self.cflags = old_cflags
 
     self.do_benchmark('poppler', '', 'hashed printout',
                       shared_args=['-I' + test_file('poppler/include'),

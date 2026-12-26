@@ -85,6 +85,11 @@ char *mem_name[3] = {"Static","Heap","Stack"};
 
 */
 
+// XXX EMSCRIPTEN: Allow shorter runs. A result is official only with 10 or more.
+#ifndef MIN_RUN_SECS
+#define MIN_RUN_SECS 10
+#endif
+
 // XXX EMSCRIPTEN
 int main(int argc, char **argv) {
   argc = 0;
@@ -193,20 +198,16 @@ int main(int argc, char **argv) {
 	/* automatically determine number of iterations if not set */
 	if (results[0].iterations==0) { 
 		secs_ret secs_passed=0;
-		ee_u32 divisor;
 		results[0].iterations=1;
-		while (secs_passed < (secs_ret)1) {
+		while (secs_passed < (secs_ret)MIN_RUN_SECS/10) {
 			results[0].iterations*=10;
 			start_time();
 			iterate(&results[0]);
 			stop_time();
 			secs_passed=time_in_secs(get_time());
 		}
-		/* now we know it executes for at least 1 sec, set actual run time at about 10 secs */
-		divisor=(ee_u32)secs_passed;
-		if (divisor==0) /* some machines cast float to int as 0 since this conversion is not defined by ANSI, but we know at least one second passed */
-			divisor=1;
-		results[0].iterations*=1+10/divisor;
+		/* now we know how long it executes, set actual run time to a little over MIN_RUN_SECS */
+		results[0].iterations*=1+(ee_u32)(MIN_RUN_SECS/secs_passed);
 	}
 	/* perform actual benchmark */
 	start_time();
@@ -292,8 +293,8 @@ int main(int argc, char **argv) {
 	if (time_in_secs(total_time) > 0)
 		ee_printf("Iterations/Sec   : %d\n",default_num_contexts*results[0].iterations/time_in_secs(total_time));
 #endif
-	if (time_in_secs(total_time) < 10) {
-		ee_printf("ERROR! Must execute for at least 10 secs for a valid result!\n");
+	if (time_in_secs(total_time) < MIN_RUN_SECS) {
+		ee_printf("ERROR! Must execute for at least %d secs for a valid result!\n", MIN_RUN_SECS);
 		total_errors++;
 	}
 

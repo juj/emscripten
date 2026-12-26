@@ -39,7 +39,7 @@ int main(int argc, char **argv) {
 
     N is the problem size.
 */
-# define N 2000
+  int N;
 # define LDA ( N + 1 )
 
   double *a;
@@ -65,7 +65,15 @@ int main(int argc, char **argv) {
   double *x;
 
   int arg = argc > 1 ? argv[1][0] - '0' : 3;
-  if (arg == 0) return 0;
+  switch (arg) {
+    case 0: return 0; break;
+    case 1: N = 500; break;
+    case 2: N = 1000; break;
+    case 3: N = 1400; break;
+    case 4: N = 2000; break;
+    case 5: N = 2500; break;
+    default: printf("error: %d\n", arg); return -1;
+  }
 
   timestamp ( );
   printf ( "\n" );
@@ -225,7 +233,6 @@ int main(int argc, char **argv) {
 
   return 0;
 # undef LDA
-# undef N
 }
 /******************************************************************************/
 

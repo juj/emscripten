@@ -32,7 +32,8 @@
 local SCIMARK_VERSION = "2010-12-10"
 local SCIMARK_COPYRIGHT = "Copyright (C) 2006-2010 Mike Pall"
 
-local MIN_TIME = 0.8
+-- XXX EMSCRIPTEN: The first argument is the benchmark level.
+local MIN_TIME = ({ [0]=0.05, 0.05, 0.2, 0.4, 0.8, 1.6 })[tonumber(arg and arg[1]) or 4]
 local RANDOM_SEED = 101009 -- Must be odd.
 local SIZE_SELECT = "small"
 

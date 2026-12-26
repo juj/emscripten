@@ -82,6 +82,10 @@ void Tick()
   }
 }
 
+#ifndef NUM_FRAMES
+#define NUM_FRAMES 10
+#endif
+
 int main(int argc, char **argv)
 {
   if (argc < 7)
@@ -91,7 +95,7 @@ int main(int argc, char **argv)
     A = 100;
     B = 20;
     C = 100;
-    NumFrames = 10;
+    NumFrames = NUM_FRAMES;
     ItersPerFrame = 1000;
     Method = 2;
     printf("Not enough parameters specified. Running with defaults: A=%d B=%d C=%d NumFrames=%d ItersPerFrame=%d Method=%d.\n", A, B, C, NumFrames, ItersPerFrame, Method);

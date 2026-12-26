@@ -192,6 +192,15 @@ benchmarkers (names can be found in `named_benchmarkers` in
   # Run one specific benchmark and with clang and v8.
   EMTEST_BENCHMARKERS=clang,v8 test/runner benchmark.test_skinning
 
+To shorten or lengthen the runs, set `EMTEST_BENCHMARK_LEVEL` to a value from 1
+(very short) to 5 (about 10 seconds per run). The default is 4. `EMTEST_REPS`
+sets how many times each benchmark is run.
+
+.. code-block:: bash
+
+  # Take a quick look, with 3 short runs.
+  EMTEST_BENCHMARK_LEVEL=2 EMTEST_REPS=3 test/runner benchmark.test_skinning
+
 To further customize how the benchmarks are run, you will want to edit the file
 `test/test_benchmark.py`. Some of the options include:
 

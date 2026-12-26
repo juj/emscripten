@@ -34,7 +34,10 @@ typedef int (*FuncPtrType)(int, int, int);
 FuncPtrType pointerToFunction = 0;
 
 int numRunsDone = 0;
-const int totalRuns = 1000;
+#ifndef TOTAL_RUNS
+#define TOTAL_RUNS 1000
+#endif
+const int totalRuns = TOTAL_RUNS;
 tick_t accumulatedTicks = 0;
 tick_t allTicks[totalRuns] = {};
 

@@ -7,6 +7,15 @@
 #include <emscripten.h>
 #include <emscripten/bind.h>
 #include <memory>
+#include <type_traits>
+
+#ifndef ITERATIONS
+#define ITERATIONS 1000000
+#endif
+
+// JS typed arrays take their offset and length as Numbers, but in wasm64 embind
+// passes pointer sized integers as BigInts.
+using JSOffset = std::conditional_t<sizeof(void*) == 8, double, size_t>;
 
 int counter = 0;
 
@@ -48,11 +57,11 @@ extern void move_gameobjects_benchmark_embind_js();
 extern void pass_gameobject_ptr_benchmark();
 extern void pass_gameobject_ptr_benchmark_embind_js();
 
-extern void call_through_interface0();
-extern void call_through_interface1();
-extern void call_through_interface2();
+extern void call_through_interface0(int N);
+extern void call_through_interface1(int N);
+extern void call_through_interface2(int N);
 
-extern void returns_val_benchmark();
+extern void returns_val_benchmark(int N);
 }
 
 emscripten::val returns_val(emscripten::val value) {
@@ -160,8 +169,8 @@ public:
             call_with_typed_array_symbol,
             emscripten::val::global(Uint8Array_symbol).new_(
                 emscripten::val::module_property(HEAP8_symbol)[buffer_symbol],
-                reinterpret_cast<uintptr_t>(data),
-                size));
+                static_cast<JSOffset>(reinterpret_cast<uintptr_t>(data)),
+                static_cast<JSOffset>(size)));
     }
 
     void call_with_memory_view(size_t size, const unsigned int* data) override {
@@ -440,7 +449,7 @@ void __attribute__((noinline)) numeric_val_array_benchmark() {
                           39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51,
                           52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63};
 
-  const int kLoopTimes = 100000;
+  const int kLoopTimes = ITERATIONS / 10;
   double t = emscripten_get_now();
   for (int i = 0; i < kLoopTimes; i++) {
     val v = val::array(vec.begin(), vec.end());
@@ -500,10 +509,10 @@ int main() {
     pass_gameobject_ptr_benchmark_embind_js();
 
     emscripten_get_now();
-    call_through_interface0();
-    call_through_interface1();
-    call_through_interface2();
-    returns_val_benchmark();
+    call_through_interface0(ITERATIONS);
+    call_through_interface1(ITERATIONS);
+    call_through_interface2(ITERATIONS);
+    returns_val_benchmark(ITERATIONS);
     numeric_val_array_benchmark();
     printf("done\n");
 }

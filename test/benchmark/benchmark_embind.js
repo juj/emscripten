@@ -223,8 +223,7 @@ addToLibrary({
         out("JS embind pass_gameobject_ptr " + N + " iters: " + (b-a) + " msecs.");
     },
 
-    call_through_interface0: function() {
-        var N = 1000000;
+    call_through_interface0: function(N) {
         var obj = Module['Interface']['implement']({
             'call0': function() {
             }
@@ -236,8 +235,7 @@ addToLibrary({
         obj['delete']();
     },
 
-    call_through_interface1: function () {
-        var N = 1000000;
+    call_through_interface1: function (N) {
         var obj = Module['Interface']['implement']({
             'call1': function(s1, s2) {
                 return s1 + s2;
@@ -250,8 +248,7 @@ addToLibrary({
         obj['delete']();
     },
 
-    call_through_interface2: function() {
-        var N = 1000000;
+    call_through_interface2: function(N) {
         var total = 0;
         var obj = Module['Interface']['implement']({
             'call_with_typed_array': function(ta) {
@@ -274,8 +271,7 @@ addToLibrary({
         obj['delete']();
     },
 
-    returns_val_benchmark: function() {
-        var N = 1000000;
+    returns_val_benchmark: function(N) {
         var v = 1;
         var start = _emscripten_get_now();
         for(var i = 0; i < N; ++i) {
