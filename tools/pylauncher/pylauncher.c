@@ -154,6 +154,12 @@ static wchar_t* get_script_path() {
   return script_path_tools;
 }
 
+static bool is_compiler(const wchar_t* script_path) {
+  const wchar_t* name = wcsrchr(script_path, L'\\');
+  name = name ? name + 1 : script_path;
+  return !_wcsicmp(name, L"emcc.py") || !_wcsicmp(name, L"em++.py");
+}
+
 // Ctrl-C and Ctrl-Break go to every process on the console. Ignore those in this launcher,
 // to let the python child process respond to them.
 static BOOL WINAPI ignore_ctrl_c_handler(DWORD ctrl_type) {
@@ -185,16 +191,18 @@ int main() {
 
   dbg("pylauncher: main\n");
 
-  const wchar_t* ccache_prefix = L"";
-  DWORD env_len = GetEnvironmentVariableW(L"_EMCC_CCACHE", NULL, 0);
-  if (env_len) {
-    dbg("pylauncher: running via ccache.exe\n");
-    ccache_prefix = L"ccache.exe ";
-    SetEnvironmentVariableW(L"_EMCC_CCACHE", NULL);
-  }
-
   const wchar_t* application_name = get_python_executable();
   wchar_t* script_path_w = get_script_path();
+
+  // Only the compilers are run via ccache, like in run_python_compiler.sh. Leave the
+  // environment variable set, so that the system libraries that emcc builds are cached too.
+  const wchar_t* ccache_prefix = L"";
+  DWORD env_len = GetEnvironmentVariableW(L"_EMCC_CCACHE", NULL, 0);
+  if (env_len > 1 && is_compiler(script_path_w)) {
+    dbg("pylauncher: running via ccache.exe\n");
+    ccache_prefix = L"ccache.exe ";
+  }
+
   size_t command_line_len = wcslen(ccache_prefix) + wcslen(application_name) + wcslen(script_path_w) + 17;
   wchar_t* command_line = malloc(sizeof(wchar_t) * command_line_len);
   swprintf(command_line, command_line_len, L"%ls\"%ls\" -E -X utf8 \"%ls\"", ccache_prefix, application_name, script_path_w);
