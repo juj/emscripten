@@ -13108,6 +13108,21 @@ exec "$@"
     self.assertExists('ccache.log')
     self.assertContained('=== CCACHE', read_file('ccache.log'))
 
+    # Only the ccache that emsdk installs supports emcc. Other versions of ccache ignore this
+    # unknown compiler type, and just run emcc without caching anything.
+    with env_modify({'CCACHE_COMPILERTYPE': 'emcc'}):
+      config = self.run_process(['ccache', '--show-config'], stdout=PIPE).stdout
+    if 'compiler_type = emcc' not in config:
+      return
+
+    # Use a new cache directory, so that the first compilation is a cache miss.
+    with env_modify({'CCACHE_DIR': os.path.abspath('ccache_dir')}):
+      for hits in (0, 1):
+        self.run_process([EMCC, '-c', test_file('hello_world.c'), '-o', 'hello.o'])
+        stats = self.run_process(['ccache', '--print-stats'], stdout=PIPE).stdout
+        self.assertContained('cache_miss\t1\n', stats)
+        self.assertContained(f'direct_cache_hit\t{hits}\n', stats)
+
   def test_llvm_option_dash_o(self):
     # emcc used to interpret -mllvm's option value as the output file if it
     # began with -o
