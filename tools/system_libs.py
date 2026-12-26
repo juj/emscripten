@@ -504,8 +504,7 @@ class Library:
     By default, this builds all the source files returned by `self.get_files()`,
     with the `cflags` returned by `self.get_cflags()`.
     """
-    # ccache can only cache commands that compile a single file.
-    batch_inputs = get_env_bool('EMCC_BATCH_BUILD', '0' if os.environ.get('_EMCC_CCACHE') else '1')
+    batch_inputs = get_env_bool('EMCC_BATCH_BUILD', '1')
     batches = {}
     commands = []
     objects = set()
