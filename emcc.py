@@ -547,6 +547,24 @@ def phase_setup(state):
       settings.SUPPORT_LONGJMP = 'emscripten'
 
 
+# Options that make clang write more files than the object file.  In COMPILE_AND_LINK
+# mode these go next to the linked output, where ccache does not find them.
+SIDE_OUTPUT_FLAGS = (
+  '--coverage',
+  '--save-stats',
+  '--save-temps',
+  '-coverage',
+  '-foptimization-record',
+  '-fsave-optimization-record',
+  '-fstack-usage',
+  '-ftest-coverage',
+  '-ftime-trace',
+  '-gsplit-dwarf',
+  '-save-stats',
+  '-save-temps',
+)
+
+
 @ToolchainProfiler.profile_block('compile inputs')
 def phase_compile_inputs(state, newargs):
   compiler = [get_clang()]
@@ -579,6 +597,11 @@ def phase_compile_inputs(state, newargs):
   assert state.mode == Mode.COMPILE_AND_LINK
   assert not options.dash_c
   compile_args, linker_args = separate_linker_flags(newargs)
+
+  # When emcc itself runs through ccache, a command that also links is not cached.
+  # Cache at least the part that compiles.
+  if os.environ.get('_EMCC_CCACHE') and not config.COMPILER_WRAPPER and not any(a.startswith(SIDE_OUTPUT_FLAGS) for a in compile_args):
+    compiler.insert(0, 'ccache')
 
   # Map of file basenames to how many times we've seen them.  We use this to generate
   # unique `_NN` suffix for object files in cases when we are compiling multiple sources that

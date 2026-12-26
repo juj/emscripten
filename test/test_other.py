@@ -13123,6 +13123,21 @@ exec "$@"
         self.assertContained('cache_miss\t1\n', stats)
         self.assertContained(f'direct_cache_hit\t{hits}\n', stats)
 
+    # A command that also links is not cached itself, but the part of it that compiles is.
+    with env_modify({'CCACHE_DIR': os.path.abspath('ccache_dir_link')}):
+      for hits in (0, 1):
+        self.run_process([EMCC, test_file('hello_world.c')])
+        self.assertContained('Hello, world!', self.run_js('a.out.js'))
+        stats = self.run_process(['ccache', '--print-stats'], stdout=PIPE).stdout
+        self.assertContained('cache_miss\t1\n', stats)
+        self.assertContained(f'direct_cache_hit\t{hits}\n', stats)
+
+      # ccache must not lose additional output files.
+      for _ in range(2):
+        self.run_process([EMCC, test_file('hello_world.c'), '-g', '-gsplit-dwarf'])
+        self.assertExists('a.out.js-hello_world.dwo')
+        os.remove('a.out.js-hello_world.dwo')
+
   def test_llvm_option_dash_o(self):
     # emcc used to interpret -mllvm's option value as the output file if it
     # began with -o
