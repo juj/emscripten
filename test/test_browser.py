@@ -5307,6 +5307,8 @@ Module["preRun"] = () => {
     self.btest('wasm_worker/lock_wait_acquire2.c', expected='0', cflags=['-sWASM_WORKERS'])
 
   # Tests emscripten_lock_async_acquire() function.
+  # Chrome 110-114 miscompile the wasm atomic.wait instructions in the Liftoff baseline compiler.
+  @requires_chrome_version(115, 'https://crbug.com/1432453')
   @also_with_minimal_runtime
   def test_wasm_worker_lock_async_acquire(self):
     self.btest_exit('wasm_worker/lock_async_acquire.c', cflags=['--closure=1', '-sWASM_WORKERS'])
