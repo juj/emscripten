@@ -21,6 +21,8 @@ from tools.utils import WINDOWS
 
 EMTEST_VISUALIZE = os.getenv('EMTEST_VISUALIZE')
 NUM_CORES = None
+# Warn if the whole test run had to wait longer than this for a single test to finish.
+MAX_HOLD_TIME_SECONDS = 3
 seen_class: set[str] = set()
 torn_down = False
 
@@ -63,6 +65,7 @@ def run_test(args):
   olddir = os.getcwd()
   result = BufferedParallelTestResult()
   result.start_time = start_time
+  result.worker_pid = os.getpid()
   result.buffer = buffer
   temp_dir = tempfile.mkdtemp(prefix='emtest_')
   test.set_temp_dir(temp_dir)
@@ -99,6 +102,28 @@ def tear_down():
   for cls in seen_class:
     cls.tearDownClass()
   return True
+
+
+def find_dominating_test(results, use_cores):
+  """Find a test that alone determined how long the whole test run took.
+
+  That is a test that finished last even though it was the first one to run on its
+  core, so that running the tests in a different order would not have helped.
+
+  Returns the result of that test and the number of seconds that the test run
+  waited for it after all other tests had finished, or None if there is no such test.
+  """
+  results = [r for r in results if r.is_visualized()]
+  # If each test got its own core, the slowest test always determines the duration.
+  if use_cores <= 1 or len(results) <= use_cores:
+    return None
+
+  second_last, last = sorted(results, key=lambda r: r.end_time())[-2:]
+  hold_time = last.end_time() - second_last.end_time()
+  first_on_core = min((r for r in results if r.worker_pid == last.worker_pid), key=lambda r: r.start_time)
+  if last is not first_on_core or hold_time <= MAX_HOLD_TIME_SECONDS:
+    return None
+  return last, hold_time
 
 
 class ParallelTestSuite(unittest.BaseTestSuite):
@@ -199,6 +224,9 @@ class ParallelTestSuite(unittest.BaseTestSuite):
 
     if EMTEST_VISUALIZE:
       self.visualize_results(results)
+      # If the run was aborted because of too many failures, the timings say nothing about a full run.
+      if len(results) == self.num_tests:
+        self.warn_about_dominating_test(results, use_cores)
     return result
 
   def get_sorted_tests(self):
@@ -239,12 +267,22 @@ class ParallelTestSuite(unittest.BaseTestSuite):
     emprofile.delete_profiler_logs()
     utils.delete_file(common.flaky_tests_log_filename)
 
+  def warn_about_dominating_test(self, results, use_cores):
+    dominating = find_dominating_test(results, use_cores)
+    if dominating:
+      res, hold_time = dominating
+      # Convert e.g. "test_core.core0.test_foo" to "core0.test_foo"
+      test_name = res.test.id().split('.', 1)[1]
+      errlog(f'WARNING: Test {test_name} dominated test suite runtime ({res.test_duration:.0f} seconds), holding the test harness completion by {hold_time:.0f} seconds.')
+
 
 class BufferedParallelTestResult(BufferingMixin, unittest.TestResult):
   """A picklable struct used to communicate test results across processes."""
 
   def __init__(self):
     super().__init__()
+    self.start_time = 0
+    self.worker_pid = None
     self.test_duration = 0
     self.test_result = 'errored'
     self.test_name = ''
@@ -254,6 +292,13 @@ class BufferedParallelTestResult(BufferingMixin, unittest.TestResult):
     # Given a test name e.g. "test_atomic_cxx (test_core.core0.test_atomic_cxx)"
     # returns a short form "test_atomic_cxx" of the test.
     return self.test_name.split(' ', 1)[0]
+
+  def end_time(self):
+    return self.start_time + self.test_duration
+
+  def is_visualized(self):
+    # Leave out tests that were skipped immediately.
+    return self.test_result != 'skipped' or self.test_duration > 0.2
 
   def addDuration(self, test, elapsed):
     self.test_duration = elapsed
@@ -299,7 +344,7 @@ class BufferedParallelTestResult(BufferingMixin, unittest.TestResult):
 
   def log_test_run_for_visualization(self, flaky_tests):
     assert EMTEST_VISUALIZE
-    if self.test_result != 'skipped' or self.test_duration > 0.2:
+    if self.is_visualized():
       test_result = self.test_result
       if test_result == 'success' and self.test_short_name() in flaky_tests:
         test_result = 'warnings'
@@ -322,7 +367,7 @@ class BufferedParallelTestResult(BufferingMixin, unittest.TestResult):
       test_name = self.test_short_name().removeprefix('test_')
       with open(profiler_log_file, 'a', encoding='utf-8') as prof:
         prof.write(f',\n{{"pid":{dummy_test_task_counter},"op":"start","time":{self.start_time},"cmdLine":["{test_name}"],"color":"{color}"}}')
-        prof.write(f',\n{{"pid":{dummy_test_task_counter},"op":"exit","time":{self.start_time + self.test_duration},"returncode":0}}')
+        prof.write(f',\n{{"pid":{dummy_test_task_counter},"op":"exit","time":{self.end_time()},"returncode":0}}')
 
   def startTest(self, test):
     super().startTest(test)
