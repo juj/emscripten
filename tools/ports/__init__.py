@@ -628,6 +628,10 @@ def handle_use_port_arg(settings, arg, error_handler=None):
     port_file_path = name
     if not os.path.isfile(port_file_path):
       error_handler(f'not a valid port path: {port_file_path}')
+    if sys.flags.no_site:
+      # The compiler launchers run python with -S. Undo that, since the port may use any package.
+      import site
+      site.main()
     name = load_port(port_file_path)
   elif name not in ports_by_name:
     error_handler(f'invalid port name: `{name}`')

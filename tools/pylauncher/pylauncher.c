@@ -198,14 +198,18 @@ int main() {
   // environment variable set, so that the system libraries that emcc builds are cached too.
   const wchar_t* ccache_prefix = L"";
   DWORD env_len = GetEnvironmentVariableW(L"_EMCC_CCACHE", NULL, 0);
-  if (env_len > 1 && is_compiler(script_path_w)) {
+  bool compiler = is_compiler(script_path_w);
+  if (env_len > 1 && compiler) {
     dbg("pylauncher: running via ccache.exe\n");
     ccache_prefix = L"ccache.exe ";
   }
 
-  size_t command_line_len = wcslen(ccache_prefix) + wcslen(application_name) + wcslen(script_path_w) + 17;
+  // The compilers use only the standard library, so save time by not looking for site-packages.
+  const wchar_t* no_site = compiler ? L" -S" : L"";
+
+  size_t command_line_len = wcslen(ccache_prefix) + wcslen(application_name) + wcslen(no_site) + wcslen(script_path_w) + 17;
   wchar_t* command_line = malloc(sizeof(wchar_t) * command_line_len);
-  swprintf(command_line, command_line_len, L"%ls\"%ls\" -E -X utf8 \"%ls\"", ccache_prefix, application_name, script_path_w);
+  swprintf(command_line, command_line_len, L"%ls\"%ls\" -E%ls -X utf8 \"%ls\"", ccache_prefix, application_name, no_site, script_path_w);
   free(script_path_w);
 
   // -E will not ignore _PYTHON_SYSCONFIGDATA_NAME an internal

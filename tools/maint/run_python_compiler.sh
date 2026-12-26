@@ -35,4 +35,6 @@ if [ -n "$_EMCC_CCACHE" ]; then
   _CCACHE=ccache
 fi
 
-exec $_CCACHE "$_EM_PY" -E "$0.py" "$@"
+# -S: The compilers use only the standard library, so save time by not looking for
+# site-packages.
+exec $_CCACHE "$_EM_PY" -E -S "$0.py" "$@"
