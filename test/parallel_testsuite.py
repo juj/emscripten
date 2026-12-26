@@ -3,6 +3,7 @@
 # University of Illinois/NCSA Open Source License.  Both these licenses can be
 # found in the LICENSE file.
 
+import hashlib
 import json
 import multiprocessing
 import os
@@ -67,7 +68,9 @@ def run_test(args):
   result.start_time = start_time
   result.worker_pid = os.getpid()
   result.buffer = buffer
-  temp_dir = tempfile.mkdtemp(prefix='emtest_')
+  # Keep the name short, since some builds get close to the maximum path length on Windows.
+  test_digest = hashlib.sha256(test._testMethodName.encode()).hexdigest()[:8]
+  temp_dir = common.create_test_dir(tempfile.gettempdir(), f'emtest_{test_digest}')
   test.set_temp_dir(temp_dir)
   try:
     test(result)

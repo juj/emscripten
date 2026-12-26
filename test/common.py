@@ -472,6 +472,21 @@ class RunnerMeta(type):
     return type.__new__(mcs, name, bases, new_attrs)
 
 
+def create_test_dir(parent, name):
+  """Create a directory with the given name, or with a random suffix if it exists.
+
+  The compiler command lines and the debug info often contain the directory of the
+  test.  If it is the same in each test run, ccache can reuse earlier results.
+  """
+  path = os.path.join(parent, name)
+  try:
+    os.mkdir(path, 0o700)
+    return path
+  except OSError:
+    # E.g. another test suite is using the directory.
+    return tempfile.mkdtemp(prefix=f'{name}_', dir=parent)
+
+
 class RunnerCore(RetryableTestCase, metaclass=RunnerMeta):
   # default temporary directory settings. set_temp_dir may be called later to
   # override these
@@ -815,7 +830,7 @@ class RunnerCore(RetryableTestCase, metaclass=RunnerMeta):
           self.temp_files_before_run.append(os.path.normpath(os.path.join(root, filename)))
 
     if self.runningInParallel():
-      self.working_dir = tempfile.mkdtemp(prefix='emscripten_test_' + self.__class__.__name__ + '_', dir=self.temp_dir)
+      self.working_dir = create_test_dir(self.temp_dir, 'emscripten_test')
     else:
       self.working_dir = path_from_root('out/test')
       if os.path.exists(self.working_dir):
