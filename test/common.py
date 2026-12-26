@@ -19,6 +19,7 @@ import subprocess
 import sys
 import tempfile
 import textwrap
+from concurrent.futures import ThreadPoolExecutor
 from functools import wraps
 from pathlib import Path
 from subprocess import PIPE, STDOUT
@@ -1227,7 +1228,7 @@ class RunnerCore(RetryableTestCase, metaclass=RunnerMeta):
   def get_library(self, name, generated_libs, configure=['sh', './configure'],  # ruff: ignore[mutable-argument-default]
                   configure_args=None, make=None, make_args=None,
                   env_init=None, cache_name_extra='', native=False,
-                  force_rebuild=False):
+                  force_rebuild=False, cflags=None):
     if make is None:
       make = ['make']
     if env_init is None:
@@ -1239,8 +1240,9 @@ class RunnerCore(RetryableTestCase, metaclass=RunnerMeta):
 
     build_dir = self.get_build_dir()
 
-    cflags = []
-    if not native:
+    if native:
+      cflags = []
+    elif cflags is None:
       # get_library() is used to compile libraries, and not link executables,
       # so we don't want to pass linker flags here (emscripten warns if you
       # try to pass linker settings when compiling).
@@ -1546,7 +1548,7 @@ class RunnerCore(RetryableTestCase, metaclass=RunnerMeta):
           raise
     return js_output
 
-  def get_freetype_library(self, env_init=None):
+  def add_freetype_cflags(self):
     self.cflags += [
       '-Wno-misleading-indentation',
       '-Wno-unused-but-set-variable',
@@ -1557,13 +1559,22 @@ class RunnerCore(RetryableTestCase, metaclass=RunnerMeta):
       '-Wno-unknown-warning-option',
       '-Wno-unsequenced',
     ]
+
+  def get_freetype_library(self, env_init=None):
+    self.add_freetype_cflags()
+    return self.build_freetype_library(env_init, self.get_cflags(compile_only=True))
+
+  def build_freetype_library(self, env_init, cflags):
     return self.get_library(os.path.join('third_party', 'freetype'),
                             os.path.join('objs', '.libs', 'libfreetype.a'),
                             env_init=env_init,
+                            cflags=cflags,
                             configure_args=['--disable-shared', '--without-zlib'])
 
   def get_poppler_library(self, env_init=None):
-    freetype = self.get_freetype_library(env_init=env_init)
+    freetype_env_init = env_init
+    self.add_freetype_cflags()
+    freetype_cflags = self.get_cflags(compile_only=True)
 
     self.cflags += [
       '-I' + test_file('third_party/freetype/include'),
@@ -1595,13 +1606,27 @@ class RunnerCore(RetryableTestCase, metaclass=RunnerMeta):
     env_init['FONTCONFIG_CFLAGS'] = ' '
     env_init['FONTCONFIG_LIBS'] = ' '
 
-    poppler = self.get_library(
+    # By default poppler's makefiles also build its C++ wrapper, and link 11
+    # programs.  Build only the files that are returned here.
+    make_args = [
+      '-j', str(utils.get_num_cores()),
+      'SUBDIRS=goo fofi splash poppler utils',
+      'bin_PROGRAMS=pdftoppm.o parseargs.o', # Used only in the utils directory.
+    ]
+
+    # Build freetype at the same time, since most of the time is spent in the two
+    # configure scripts, which run one command at a time.  Building poppler does
+    # not need the freetype library, only its headers.
+    with ThreadPoolExecutor(max_workers=1) as executor:
+      freetype = executor.submit(self.build_freetype_library, freetype_env_init, freetype_cflags)
+      poppler = self.get_library(
         os.path.join('third_party', 'poppler'),
         [os.path.join('utils', 'pdftoppm.o'), os.path.join('utils', 'parseargs.o'), os.path.join('poppler', '.libs', 'libpoppler.a')],
         env_init=env_init,
+        make_args=make_args,
         configure_args=['--disable-libjpeg', '--disable-libpng', '--disable-poppler-qt', '--disable-poppler-qt4', '--disable-cms', '--disable-cairo-output', '--disable-abiword-output', '--disable-shared', '--host=wasm32-emscripten'])
 
-    return poppler + freetype
+    return poppler + freetype.result()
 
   def get_zlib_library(self, cmake, cflags=None, target='libz.a'):
     assert cmake or not WINDOWS, 'on windows, get_zlib_library only supports cmake'
