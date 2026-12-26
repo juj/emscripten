@@ -29,6 +29,7 @@ import operator
 import os
 import random
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -462,6 +463,25 @@ def flattened_tests(loaded_tests):
   return tests
 
 
+def find_active_ccache():
+  """Return the path to ccache if the compilers run through it, or None if they don't."""
+  # See tools/pylauncher/pylauncher.c and tools/maint/run_python_compiler.sh
+  if os.environ.get('_EMCC_CCACHE'):
+    return shutil.which('ccache')
+  wrapper = config.COMPILER_WRAPPER
+  if wrapper and utils.unsuffixed_basename(wrapper) == 'ccache':
+    return shutil.which(wrapper)
+  return None
+
+
+def run_ccache(ccache, *args):
+  sys.stdout.flush()
+  # The statistics are only informative, so don't fail the test run because of them.
+  returncode = subprocess.run([ccache, *args], check=False).returncode
+  if returncode:
+    errlog(f'warning: `{ccache} {" ".join(args)}` failed ({returncode})')
+
+
 def run_tests(options, suite):
   # Run the discovered tests
   if RUNNING_IN_CI:
@@ -779,7 +799,16 @@ def main():
     errlog('ERROR: could not find the following tests: ' + ' '.join(unmatched_tests))
     return 1
 
-  num_failures = run_tests(options, suite)
+  ccache = find_active_ccache()
+  if ccache:
+    run_ccache(ccache, '--zero-stats')
+  try:
+    num_failures = run_tests(options, suite)
+  finally:
+    if ccache:
+      print(f'\nccache statistics of this test run ({ccache}):')
+      # -v also lists why some compilations could not be cached.
+      run_ccache(ccache, '--show-stats', '-v')
   # Return the number of failures as the process exit code
   # for automating success/failure reporting.  Return codes
   # over 125 are not well supported on UNIX.
