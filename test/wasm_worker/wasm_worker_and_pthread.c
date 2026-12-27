@@ -158,4 +158,8 @@ int main() {
 
   emscripten_wasm_worker_t worker = emscripten_malloc_wasm_worker(WW_STACK_SIZE);
   emscripten_wasm_worker_post_function_v(worker, worker_main);
+
+  // Do not exit before the Worker has finished, or it might still be loading when the
+  // next test starts.
+  emscripten_exit_with_live_runtime();
 }

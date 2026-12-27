@@ -95,5 +95,9 @@ int main() {
 
   emscripten_wasm_worker_t signaler = emscripten_malloc_wasm_worker(4096);
   emscripten_wasm_worker_post_function_v(signaler, signaler_main);
+
+  // Do not exit before the Workers have finished, or they might still be loading when
+  // the next test starts.
+  emscripten_exit_with_live_runtime();
 #endif
 }
