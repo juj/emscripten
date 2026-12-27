@@ -1377,6 +1377,11 @@ class BrowserCore(RunnerCore):
           try:
             self.assertContained(expected, output)
           except self.failureException as e:
+            if 'out of memory' in output.lower():
+              # The memory of the earlier test pages may not have been freed yet. E.g.
+              # Chrome on Linux limits each tab to 32GB, which only fits a few of the 4GB
+              # tests. Start from a new browser, or otherwise retrying would fail as well.
+              self.browser_restart()
             if extra_tries > 0:
               record_flaky_test(self.id(), common.EMTEST_RETRY_FLAKY - extra_tries, common.EMTEST_RETRY_FLAKY, e)
               if not self.capture_stdio:

@@ -1331,6 +1331,22 @@ window.close = () => {
         self.run_browser('test.html', '/report_result?ok')
     self.assertContained('The browser did not load the test harness page', '\n'.join(logs.output))
 
+  # Test that the browser is restarted if a test runs out of memory, so that the
+  # next attempt does not fail because of memory that has not been freed.
+  def test_browser_harness_out_of_memory(self):
+    self.add_browser_reporting()
+    create_file('oom.html', '''
+      <script src="browser_reporting.js"></script>
+      <script>reportResultToServer('abort:RangeError: Out of memory');</script>''')
+    create_file('test.html', '''
+      <script src="browser_reporting.js"></script>
+      <script>reportResultToServer('ok');</script>''')
+    with mock.patch.object(type(self), 'browser_restart', wraps=self.browser_restart) as restart:
+      with self.assertRaises(self.failureException):
+        self.run_browser('oom.html', '/report_result?ok', extra_tries=0)
+      restart.assert_called_once()
+    self.run_browser('test.html', '/report_result?ok', extra_tries=0)
+
   # Test that a test is not lost if the browser disconnects while it is waiting for
   # the next test to run.
   def test_browser_harness_disconnect(self):
