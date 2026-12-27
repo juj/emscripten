@@ -188,6 +188,13 @@ class sanity(RunnerCore):
     restore_and_set_up()
     self.check_working(EMCC)
 
+  # Test that emcc works if git is not in PATH, even if Emscripten is in a git checkout.
+  def test_no_git(self):
+    restore_and_set_up()
+    env = os.environ.copy()
+    env['PATH'] = path_without_tool(env['PATH'], 'git')
+    self.check_working(EMCC, env=env)
+
   @with_env_modify({'EM_CONFIG': None})
   def test_firstrun(self):
     # Remove from PATH every directory that contains clang.exe so config setup

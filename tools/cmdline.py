@@ -133,10 +133,14 @@ def version_string():
   # look up and find the revision in a parent directory that is a git repo
   revision_suffix = ''
   if os.path.exists(utils.path_from_root('.git')):
-    git_rev = utils.run_process(
-      ['git', 'rev-parse', 'HEAD'],
-      stdout=PIPE, stderr=PIPE, cwd=utils.path_from_root()).stdout.strip()
-    revision_suffix = f' ({git_rev})'
+    try:
+      git_rev = utils.run_process(
+        ['git', 'rev-parse', 'HEAD'],
+        stdout=PIPE, stderr=PIPE, cwd=utils.path_from_root()).stdout.strip()
+      revision_suffix = f' ({git_rev})'
+    except FileNotFoundError:
+      # git is not installed, or not in PATH.
+      pass
   elif os.path.exists(utils.path_from_root('emscripten-revision.txt')):
     rev = read_file(utils.path_from_root('emscripten-revision.txt')).strip()
     revision_suffix = f' ({rev})'
