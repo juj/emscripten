@@ -47,6 +47,10 @@ class StdinFile : public DataFile {
   ssize_t read(uint8_t* buf, size_t len, off_t offset) override {
     for (size_t i = 0; i < len; i++) {
       auto c = _wasmfs_stdin_get_char();
+      if (c == -2 && i == 0) {
+        // No data is available yet.
+        return -__WASI_ERRNO_AGAIN;
+      }
       if (c < 0) {
         // No more input can be read, return what we did read.
         return i;

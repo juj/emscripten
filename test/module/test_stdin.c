@@ -40,6 +40,10 @@ void main_loop() {
 
     if (feof(stdin)) {
       puts("eof");
+#ifdef __EMSCRIPTEN__
+      // The main loop would otherwise keep on running after exit().
+      emscripten_cancel_main_loop();
+#endif
       exit(EXIT_SUCCESS);
     }
 

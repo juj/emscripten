@@ -1862,6 +1862,24 @@ int f() {
   def test_stdin(self, args):
     self.do_runf('module/test_stdin.c', 'abcdef\nghijkl\neof', input='abcdef\nghijkl\n', cflags=args)
 
+  # Test reading stdin when the data has not arrived yet. Node.js makes stdin pipes
+  # non-blocking on Linux and macOS, so fs.readSync() may throw EAGAIN.
+  @with_all_fs
+  def test_stdin_eagain(self):
+    create_file('late_stdin.js', '''
+      const fs = require('fs');
+      const readSync = fs.readSync;
+      let numFailures = 3;
+      fs.readSync = (fd, ...args) => {
+        if (fd === 0 && numFailures-- > 0) {
+          throw Object.assign(new Error('EAGAIN: resource temporarily unavailable, read'), {code: 'EAGAIN'});
+        }
+        return readSync(fd, ...args);
+      };
+    ''')
+    self.node_args += ['-r', './late_stdin.js']
+    self.do_runf('module/test_stdin.c', 'abcdef\nghijkl\neof', input='abcdef\nghijkl\n')
+
   def test_stdin_cpp(self):
     self.do_runf('module/test_stdin.cpp', 'abcdef\nghijkl\neof', input='abcdef\nghijkl\n')
 

@@ -567,11 +567,12 @@ addToLibrary({
   },
 
   _wasmfs_stdin_get_char: () => {
-    // Return the read character, or -1 to indicate EOF.
+    // Return the read character, -1 to indicate EOF, or -2 to indicate that no
+    // data is currently available.
     var c = FS_stdin_getChar();
     if (typeof c === 'number') {
       return c;
     }
-    return -1;
+    return c === undefined ? -2 : -1;
   }
 });
