@@ -1148,8 +1148,12 @@ class benchmark(common.RunnerCore):
       iters_sec = re.search(r'Iterations/Sec   : ([\d\.]+)', output).group(1)
       return 100000.0 / float(iters_sec)
 
+    # Check the checksums instead of 'Correct operation validated.', since CoreMark does not print the
+    # latter if the run was slightly shorter than MIN_RUN_SECS. That does not matter for the score.
+    expected = '[0]crclist       : 0xe714\n[0]crcmatrix     : 0x1fd7\n[0]crcstate      : 0x8e3a\n'
+
     # The official rules of CoreMark require at least 10 seconds.
-    self.do_benchmarkf('coremark', 'third_party/coremark/core_main.c', 'Correct operation validated.',
+    self.do_benchmarkf('coremark', 'third_party/coremark/core_main.c', expected,
                        shared_args=[f'-DMIN_RUN_SECS={by_level(1, 1, 2, 10, 20)}', '-I' + test_file('third_party/coremark')],
                        lib_builder=lib_builder, output_parser=output_parser)
 
