@@ -1140,7 +1140,9 @@ class BrowserCore(RunnerCore):
     for attempt in range(3):
       if cls.harness_loaded.wait(cls.BROWSER_LAUNCH_TIMEOUT * 2 ** attempt):
         return
-      logger.warning('The browser did not load the test harness page, opening it again.')
+      # Only warn if opening the page again did not help either.
+      log = logger.warning if attempt else logger.info
+      log('The browser did not load the test harness page, opening it again.')
       if is_chrome():
         # Launching Chrome again with the same data directory opens a new tab in
         # the browser that is already running.
