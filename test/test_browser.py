@@ -529,23 +529,28 @@ window.close = () => {
     create_file('clear_indexed_db.html', '''
       <script src="browser_reporting.js"></script>
       <script>
-        // Clear the cache, so that the next test starts from a clean slate.
-        if (indexedDB.databases) {
-          // If the tested browser supports IndexedDB 3.0 API, then enumerate all
-          // available databases and delete them.
-          indexedDB.databases().then(dbs => {
-            Promise.all(dbs.map(db => {
-              return indexedDB.deleteDatabase(db.name);
-            })).then(() => {
-              reportResultToServer("clear");
-            });
+        // deleteDatabase() returns an IDBOpenDBRequest and not a promise, so wrap
+        // it in one to be able to wait until the database has been deleted.
+        function deleteDatabase(name) {
+          return new Promise((resolve, reject) => {
+            var request = indexedDB.deleteDatabase(name);
+            request.onsuccess = resolve;
+            request.onerror = () => reject(request.error);
           });
-        } else {
-          // Testing an old browser that does not support indexedDB.databases():
-          indexedDB.deleteDatabase('%s').onsuccess = () => {
-            reportResultToServer("clear");
-          };
         }
+
+        // Clear the cache, so that the next test starts from a clean slate.
+        async function clearDatabases() {
+          // If the tested browser supports IndexedDB 3.0 API, then enumerate all
+          // available databases and delete them. Old browsers do not support
+          // indexedDB.databases().
+          var names = indexedDB.databases ? (await indexedDB.databases()).map(db => db.name) : ['%s'];
+          await Promise.all(names.map(deleteDatabase));
+        }
+
+        clearDatabases().then(
+          () => reportResultToServer('clear'),
+          (e) => reportResultToServer(`clearing IndexedDB failed: ${e}`));
       </script>
     ''' % db_name)
     self.run_browser('clear_indexed_db.html', '/report_result?clear')
