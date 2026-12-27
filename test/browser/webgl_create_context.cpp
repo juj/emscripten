@@ -124,6 +124,9 @@ int main() {
     res = emscripten_webgl_get_drawing_buffer_size(context, &drawingBufferWidth, &drawingBufferHeight);
     assert(res == EMSCRIPTEN_RESULT_SUCCESS);
     printf("drawingBufferWidth x Height: %dx%d\n", drawingBufferWidth, drawingBufferHeight);
+    // The drawing buffer size is not meaningful if the browser lost the context, so
+    // report that separately.
+    assert(!emscripten_is_webgl_context_lost(context) && "the browser lost the WebGL context");
     assert(drawingBufferWidth == 300);
     assert(drawingBufferHeight == 150);
 
