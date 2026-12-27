@@ -19,6 +19,7 @@ import subprocess
 import sys
 import tempfile
 import textwrap
+import time
 from functools import wraps
 from pathlib import Path
 from subprocess import PIPE, STDOUT
@@ -292,6 +293,20 @@ def force_delete_dir(dirname):
   if not os.path.exists(dirname):
     return True
   assert not os.path.isfile(dirname)
+
+  # When a browser is closed, its child processes may still write to the browser profile
+  # directory for a moment, which makes deleting it fail with e.g. "Directory not empty".
+  if not WINDOWS:
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline:
+      try:
+        make_dir_writeable(dirname)
+        utils.delete_dir(dirname)
+        return True
+      except OSError:
+        if not os.path.exists(dirname):
+          return True
+        time.sleep(0.1)
 
   try:
     make_dir_writeable(dirname)
