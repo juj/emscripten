@@ -471,6 +471,12 @@ user_pref("datareporting.usage.uploadEnabled", false);
 user_pref("browser.newtabpage.activity-stream.widgets.enabled", false);
 '''
 
+FIREFOX_LOGGING_PREFS = '''
+// Print the console messages of web pages to stdout, like Chrome does with --enable-logging=stderr.
+// This also needs the pref browser.dom.window.dump.enabled, which emrun.FIREFOX_PREFS sets.
+user_pref("devtools.console.stdout.content", true);
+'''
+
 
 class FirefoxConfig:
   data_dir_flag = '-profile '
@@ -480,7 +486,7 @@ class FirefoxConfig:
 
   @staticmethod
   def configure(data_dir):
-    utils.write_file(os.path.join(data_dir, 'user.js'), emrun.FIREFOX_PREFS + FIREFOX_OFFLINE_PREFS)
+    utils.write_file(os.path.join(data_dir, 'user.js'), emrun.FIREFOX_PREFS + FIREFOX_OFFLINE_PREFS + FIREFOX_LOGGING_PREFS)
 
   @staticmethod
   def launch_env():
@@ -612,6 +618,82 @@ def is_connection_open(sock):
     return False
 
 
+class RequestLog:
+  """Records what the browser requests from the test server while a test runs.
+
+  This is used to report where a test got stuck, if it times out.
+  """
+  # Print only the last requests of tests that send a lot of them.
+  MAX_REQUESTS_TO_PRINT = 40
+  # The test harness page sends a new /check request about once a second. Allow some
+  # more time than that, since browsers slow down the timers of background pages.
+  MAX_POLL_INTERVAL = 5
+
+  def __init__(self):
+    self.lock = threading.Lock()
+    self.last_poll = None
+    self.start_test()
+
+  def start_test(self):
+    with self.lock:
+      self.start = time.monotonic()
+      self.command_sent = None
+      self.requests = []
+
+  def on_poll(self):
+    self.last_poll = time.monotonic()
+
+  def on_command_sent(self):
+    self.command_sent = time.monotonic()
+
+  def on_request(self, method, path):
+    request = {'name': f'{method} {path}', 'start': time.monotonic(), 'end': None, 'status': None, 'error': None}
+    with self.lock:
+      self.requests.append(request)
+    return request
+
+  def get_report(self, browser_procs):
+    """Describe the state of the test that is currently running."""
+    now = time.monotonic()
+    with self.lock:
+      requests = list(self.requests)
+
+    if not any(is_process_running(proc) for proc in browser_procs):
+      state = 'the browser process is not running'
+    elif self.last_poll is None:
+      state = 'the test harness page has not sent any requests'
+    elif now - self.last_poll > self.MAX_POLL_INTERVAL:
+      state = (f'the test harness page stopped responding {now - self.last_poll:.1f}s ago, so the main thread of the test '
+               'is probably blocked, or the browser hangs')
+    else:
+      state = 'the test harness page still responds, so the test is probably waiting for something that does not happen'
+    lines = [f'Browser state: {state}.']
+
+    if self.command_sent is None:
+      lines.append('The test harness page did not ask for this test, so it was never started.')
+    else:
+      lines.append(f'The test was sent to the browser at {self.command_sent - self.start:.3f}s.')
+
+    lines.append(f'Requests from the browser during the {now - self.start:.1f}s that the test ran: {len(requests) or "none"}')
+    if len(requests) > self.MAX_REQUESTS_TO_PRINT:
+      lines.append(f'  ... (the first {len(requests) - self.MAX_REQUESTS_TO_PRINT} requests are not shown)')
+    for request in requests[-self.MAX_REQUESTS_TO_PRINT:]:
+      if request['error']:
+        result = f'FAILED: {request["error"]}'
+      elif request['end'] is None:
+        result = f'NOT FINISHED (status {request["status"]})'
+      else:
+        result = f'{request["status"]}, took {(request["end"] - request["start"]) * 1000:.0f} ms'
+      lines.append(f'  {request["start"] - self.start:7.3f}s {request["name"]}: {result}')
+    return '\n'.join(lines)
+
+
+def is_process_running(proc):
+  if isinstance(proc, subprocess.Popen):
+    return proc.poll() is None
+  return proc.is_running()
+
+
 def make_test_server(in_queue, out_queue, port):
   def wait_for_test(query, connection):
     """Wait for a moment for the next test to become available.
@@ -632,6 +714,34 @@ def make_test_server(in_queue, out_queue, port):
     return None
 
   class TestServerHandler(SimpleHTTPRequestHandler):
+    # The entry of the current request in BrowserCore.request_log.
+    logged_request = None
+
+    def handle_one_request(self):
+      self.logged_request = None
+      try:
+        super().handle_one_request()
+      except Exception as e:
+        if self.logged_request:
+          self.logged_request['error'] = repr(e)
+        raise
+      finally:
+        if self.logged_request:
+          self.logged_request['end'] = time.monotonic()
+
+    def parse_request(self):
+      if not super().parse_request():
+        return False
+      # The requests of the test harness page are not a part of the test.
+      if urlparse(self.path).path not in {'/check', '/run_harness'}:
+        self.logged_request = BrowserCore.request_log.on_request(self.command, self.path)
+      return True
+
+    def send_response(self, code, message=None):
+      if self.logged_request:
+        self.logged_request['status'] = int(code)
+      super().send_response(code, message)
+
     # Request header handler for default do_GET() path in
     # SimpleHTTPRequestHandler.do_GET(self) below.
     def send_head(self):
@@ -774,6 +884,7 @@ def make_test_server(in_queue, out_queue, port):
         test = None
         if is_current:
           BrowserCore.harness_loaded.set()
+          BrowserCore.request_log.on_poll()
           test = wait_for_test(info.query, self.connection)
           if not test and not is_connection_open(self.connection):
             return
@@ -788,6 +899,7 @@ def make_test_server(in_queue, out_queue, port):
           assert in_queue.empty(), 'should not be any blockage - one test runs at a time'
           assert out_queue.empty(), 'the single response from the last test was read'
           # tell the browser to load the test
+          BrowserCore.request_log.on_command_sent()
           self.wfile.write(b'COMMAND:' + url.encode('utf-8'))
         else:
           # the browser must keep polling
@@ -980,6 +1092,8 @@ class BrowserCore(RunnerCore):
   harness_loaded = threading.Event()
   # The query string of the test harness page that was opened last.
   harness_query = ''
+  # The requests that the browser has sent during the current test.
+  request_log = RequestLog()
   # How many times the test harness page has been opened.
   harness_open_count = 0
 
@@ -1229,6 +1343,7 @@ class BrowserCore(RunnerCore):
 
     if expected is not None:
       try:
+        self.request_log.start_test()
         self.harness_in_queue.put((
           f'http://localhost:{self.PORT}/{url}',
           self.get_dir(),
@@ -1239,7 +1354,8 @@ class BrowserCore(RunnerCore):
           output = self.harness_out_queue.get(block=True, timeout=timeout)
         except queue.Empty:
           BrowserCore.unresponsive_tests += 1
-          print(f'[unresponsive test: {self.id()} total unresponsive={BrowserCore.unresponsive_tests}]')
+          print(f'[unresponsive test: {self.id()} total unresponsive={BrowserCore.unresponsive_tests}]\n'
+                + self.request_log.get_report(self.browser_procs), flush=True)
           self.browser_restart()
           # Rather than fail the test here, let fail on the `assertContained` so
           # that the test can be retried via `extra_tries`
