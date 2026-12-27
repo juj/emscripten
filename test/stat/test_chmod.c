@@ -13,6 +13,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 #include <utime.h>
 #include <sys/stat.h>
@@ -42,6 +43,17 @@ void cleanup() {
   rmdir("folder");
 }
 
+// Wait until new file timestamps get a later st_ctime (in whole seconds) than t.
+// sleep(1) does not guarantee this: it measures elapsed time, but timestamps come
+// from the wall clock, which the OS may adjust backwards during the sleep.
+void wait_until_after(time_t t) {
+  while (time(NULL) <= t) {
+    usleep(10 * 1000);
+  }
+  // File systems may use a coarser clock that lags slightly behind time().
+  usleep(50 * 1000);
+}
+
 void test() {
   int err;
   time_t lastctime;
@@ -57,7 +69,7 @@ void test() {
   stat("file", &s);
   lastctime = s.st_ctime;
   lastmtime = s.st_mtime;
-  sleep(1);
+  wait_until_after(lastctime);
 
   // do the actual chmod
   err = chmod("file", S_IWUSR);
@@ -75,7 +87,7 @@ void test() {
   //
   lastctime = s.st_ctime;
   lastmtime = s.st_mtime;
-  sleep(1);
+  wait_until_after(lastctime);
 
   err = fchmod(open("file", O_WRONLY), S_IXUSR);
   assert(!err);
@@ -94,7 +106,7 @@ void test() {
   stat("otherfile", &s);
   lastctime = s.st_ctime;
   lastmtime = s.st_mtime;
-  sleep(1);
+  wait_until_after(lastctime);
   err = fchmodat(AT_FDCWD, "otherfile", S_IXUSR, 0);
   assert(!err);
 
@@ -121,7 +133,7 @@ void test() {
   stat("folder", &s);
   lastctime = s.st_ctime;
   lastmtime = s.st_mtime;
-  sleep(1);
+  wait_until_after(lastctime);
 
   // do the actual chmod
   err = chmod("folder", S_IWUSR | S_IXUSR);
