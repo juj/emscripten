@@ -16,6 +16,10 @@ int frame = 0;
 // loop. Browsers do not pace requestAnimationFrame() evenly, e.g. Firefox may run
 // two animation frames back to back, so while the main loop is driven by
 // requestAnimationFrame(), measure it in animation frames rather than in time.
+// If there is no requestAnimationFrame() (Node.js, or Workers in old browsers), it
+// is emulated with a separate timer for each caller. Those are not in sync with
+// each other, so measure time in that case.
+bool hasRaf = false;
 int browserFrame = 0;
 int prevBrowserFrame = 0;
 
@@ -40,7 +44,7 @@ void looper() {
   prevBrowserFrame = browserFrame;
   printf("frame: %d. dt: %g, browser frames: %d\n", frame, timeSincePrevious, browserFramesSincePrevious);
   // Frames 11-90 are driven by requestAnimationFrame(), the others by setTimeout().
-  bool usesRaf = frame > 10 && frame <= 90;
+  bool usesRaf = hasRaf && frame > 10 && frame <= 90;
   if (usesRaf ? browserFramesSincePrevious < 1 : timeSincePrevious <= 1.0) {
     static int timesTooSoon = 0;
     timesTooSoon++;
@@ -51,7 +55,7 @@ void looper() {
     }
   }
   prevTime = curTime;
-  if ((frame == 25 || frame == 45 || frame == 65) && browserFramesSincePrevious < 4) {
+  if ((frame == 25 || frame == 45 || frame == 65) && (hasRaf ? browserFramesSincePrevious < 4 : timeSincePrevious < 30)) {
     static int timesTooSoon = 0;
     timesTooSoon++;
     if (timesTooSoon >= 2) {
@@ -89,7 +93,8 @@ void looper() {
 }
 
 int main() {
-  emscripten_async_call(count_browser_frame, 0, -1);
+  hasRaf = EM_ASM_INT(return typeof requestAnimationFrame != 'undefined');
+  if (hasRaf) emscripten_async_call(count_browser_frame, 0, -1);
   emscripten_set_main_loop(looper, 60, 1);
   return 99;
 }
