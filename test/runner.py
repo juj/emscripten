@@ -475,9 +475,9 @@ def find_active_ccache():
 
 
 def run_ccache(ccache, *args):
-  sys.stdout.flush()
+  sys.stderr.flush()
   # The statistics are only informative, so don't fail the test run because of them.
-  returncode = subprocess.run([ccache, *args], check=False).returncode
+  returncode = subprocess.run([ccache, *args], stdout=sys.stderr, check=False).returncode
   if returncode:
     errlog(f'warning: `{ccache} {" ".join(args)}` failed ({returncode})')
 
@@ -806,7 +806,9 @@ def main():
     num_failures = run_tests(options, suite)
   finally:
     if ccache:
-      print(f'\nccache statistics of this test run ({ccache}):')
+      # Print to stderr like unittest does, so that this can not end up in the middle of the
+      # test summary if stdout and stderr are read through different pipes.
+      errlog(f'\nccache statistics of this test run ({ccache}):')
       # -v also lists why some compilations could not be cached.
       run_ccache(ccache, '--show-stats', '-v')
   # Return the number of failures as the process exit code
