@@ -958,6 +958,9 @@ class HttpServerThread(threading.Thread):
   def stop(self):
     """Shuts down the server if it is running."""
     self.server.shutdown()
+    # Also close the listening socket. Otherwise on Windows the server of the next test
+    # suite can be opened at the same port, but the browser still connects to this one.
+    self.server.server_close()
 
   def run(self):
     """Create a server instance and serve forever until stop() is called."""
