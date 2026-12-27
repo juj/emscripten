@@ -33,7 +33,7 @@ import threading
 import time
 from http.server import HTTPServer, SimpleHTTPRequestHandler
 from operator import itemgetter
-from urllib.parse import unquote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 assert sys.version_info >= (3, 10), f'emscripten requires python 3.10 or above ({sys.executable} {sys.version})'
 
@@ -1997,6 +1997,10 @@ def run(args):  # ruff: ignore[complex-structure, too-many-branches, too-many-st
     else:
       hostname = options.hostname
     # create url for browser after opening the server so we have the final port number in case we are binding to port 0
+    # Percent-encode spaces and other characters that are not allowed in URLs, like
+    # browsers do. E.g. 'open' on macOS 11 does not recognize a URL that contains
+    # spaces. Keep '%', so that anything already encoded is not encoded again.
+    url = quote(url, safe="%/:?#[]@!$&'()*+,;=")
     url = f'http://{hostname}:{options.port}/{url}'
 
   if options.android:

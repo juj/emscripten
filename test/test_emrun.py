@@ -179,8 +179,11 @@ class emrun(RunnerCore):
 
     args = args_base + args + [self.in_dir('test_emrun.html'), '--', '1', '2', '--3', 'escaped space', 'with_underscore']
     proc = self.start_emrun(args)
-    print(proc.stdout.read(), end='')
+    output = proc.stdout.read()
+    print(output, end='')
     self.assertEqual(proc.wait(), 100)
+    # Spaces in the URL must be encoded, or e.g. 'open' on macOS 11 does not accept it.
+    self.assertContained('&escaped%20space&', output)
     dump_dir = 'dump_out'
     if '--dump_out_directory' in args:
       dump_dir = 'other dir/multiple'
