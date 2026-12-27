@@ -600,7 +600,8 @@ def phase_compile_inputs(state, newargs):
 
   # When emcc itself runs through ccache, a command that also links is not cached.
   # Cache at least the part that compiles.
-  if os.environ.get('_EMCC_CCACHE') and not config.COMPILER_WRAPPER and not any(a.startswith(SIDE_OUTPUT_FLAGS) for a in compile_args):
+  use_ccache = os.environ.get('_EMCC_CCACHE') and not config.COMPILER_WRAPPER and not any(a.startswith(SIDE_OUTPUT_FLAGS) for a in compile_args)
+  if use_ccache:
     compiler.insert(0, 'ccache')
 
   # Map of file basenames to how many times we've seen them.  We use this to generate
@@ -636,7 +637,9 @@ def phase_compile_inputs(state, newargs):
       if ext == '.pcm':
         cmd = [c for c in cmd if not c.startswith('-fprebuilt-module-path=')]
     cmd += [*compile_args, '-c', input_file, '-o', output_file]
-    if ext not in ASSEMBLY_EXTENSIONS:
+    # ccache is used only if there are no side-effect files.  Leave out -dumpdir then, since
+    # ccache would not share results between outputs with different names.
+    if ext not in ASSEMBLY_EXTENSIONS and not use_ccache:
       # When running in COMPILE_AND_LINK mode we compile objects to a temporary location
       # but we want side-effect files (such as `.dwo` or `-ftime-trace` `.json` files)
       # to be generated in the current working directory, like they are under clang.

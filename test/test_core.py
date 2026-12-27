@@ -10365,6 +10365,10 @@ def make_run(name, cflags=None, settings=None, env=None,
     # Until we create a way to specify link-time settings separately from compile-time settings
     # we need to pass this flag here to avoid warnings from compile-only commands.
     cflags.append('-Wno-unused-command-line-argument')
+  if not any(f.startswith('-O') for f in cflags):
+    # This is the default.  Pass it explicitly so that ccache can share results with the
+    # suites that also do so.
+    cflags.insert(0, '-O0')
 
   TT = type(name, (TestCoreBase,), dict(run_name=name, env=env, __module__=__name__))  # ruff: ignore[unnecessary-collection-call, undefined-name]
 
