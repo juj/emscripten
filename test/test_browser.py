@@ -5378,6 +5378,7 @@ Module["preRun"] = () => {
     self.btest_exit('wasm_worker/semaphore_async_and_sync_acquire.c', cflags=['-sWASM_WORKERS'])
 
   @also_with_minimal_runtime
+  @skip_if_simple('old chrome', lambda _: is_chrome() and get_chrome_version() <= 113, 'Chrome 113 sometimes does not wake up a Worker that is waiting in memory.atomic.wait32')
   def test_wasm_worker_condvar_waitinf(self):
     self.btest_exit('wasm_worker/condvar_waitinf.c', cflags=['-sWASM_WORKERS'])
 
