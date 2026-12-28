@@ -9703,6 +9703,17 @@ NODEFS is no longer included by default; build with -lnodefs.js
     self.prep_dlfcn_main()
     self.do_runf('core/pthread/test_pthread_dlopen_reused_thread.c', 'done\n')
 
+  @no_asan('asan does not reuse freed memory right away, so the test would run out of memory')
+  @requires_pthreads
+  def test_pthread_munmap(self):
+    # Use the debug version of the allocator, which checks for invalid frees.
+    self.set_setting('ASSERTIONS')
+    self.set_setting('PROXY_TO_PTHREAD')
+    self.set_setting('EXIT_RUNTIME')
+    if not self.has_changed_setting('INITIAL_MEMORY'):
+      self.set_setting('INITIAL_MEMORY', '64mb')
+    self.do_runf('core/pthread/test_pthread_munmap.c', 'done\n', cflags=['-pthread'])
+
   @requires_pthreads
   def test_pthread_join_cleanup_order(self):
     self.do_runf('core/pthread/test_pthread_join_cleanup_order.c', 'done\n', cflags=['-pthread'])

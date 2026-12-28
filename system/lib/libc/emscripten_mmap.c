@@ -72,7 +72,12 @@ int __syscall_munmap(void *addr, size_t length) {
   }
   UNLOCK(lock);
 
-  if (!(map->flags & MAP_ANONYMOUS)) {
+  // For anonymous mappings, `map` is located inside the memory that is freed below,
+  // so it must not be accessed after that: another thread may already be using the
+  // memory.
+  bool anonymous = map->flags & MAP_ANONYMOUS;
+
+  if (!anonymous) {
     _munmap_js(addr, length, map->prot, map->flags, map->fd, map->offset);
   }
 
@@ -81,7 +86,7 @@ int __syscall_munmap(void *addr, size_t length) {
     emscripten_builtin_free(map->addr);
   }
 
-  if (!(map->flags & MAP_ANONYMOUS)) {
+  if (!anonymous) {
     emscripten_builtin_free(map);
   }
 
