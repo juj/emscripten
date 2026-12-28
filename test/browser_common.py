@@ -107,17 +107,21 @@ class Reporting(Enum):
 
 
 def list_processes_by_name(exe_name):
-  pids = []
+  procs = []
   if exe_name:
-    for proc in psutil.process_iter():
+    # Do not use psutil.process_iter() here: it caches the names of processes by their
+    # pid. If the pid of a browser process has been reused since the previous call,
+    # another program (e.g. a compiler) would be mistaken for the browser and killed.
+    for pid in psutil.pids():
       try:
-        pinfo = proc.as_dict(attrs=['pid', 'name', 'exe'])
-        if pinfo['exe'] and exe_name in pinfo['exe'].replace('\\', '/').split('/'):
-          pids.append(psutil.Process(pinfo['pid']))
-      except psutil.NoSuchProcess: # E.g. "process no longer exists (pid=13132)" (code raced to acquire the iterator and process it)
+        proc = psutil.Process(pid)
+        exe = proc.exe()
+        if exe and exe_name in exe.replace('\\', '/').split('/'):
+          procs.append(proc)
+      except (psutil.NoSuchProcess, psutil.AccessDenied): # E.g. "process no longer exists (pid=13132)" (code raced to list the processes and to query them)
         pass
 
-  return pids
+  return procs
 
 
 def terminate_list_of_processes(proc_list):
