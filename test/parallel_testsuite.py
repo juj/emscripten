@@ -227,9 +227,10 @@ class ParallelTestSuite(unittest.BaseTestSuite):
 
     if EMTEST_VISUALIZE:
       self.visualize_results(results)
+      # TODO: Disabled for now, since enough dominating tests are already known.
       # If the run was aborted because of too many failures, the timings say nothing about a full run.
-      if len(results) == self.num_tests:
-        self.warn_about_dominating_test(results, use_cores)
+      # if len(results) == self.num_tests:
+      #   self.warn_about_dominating_test(results, use_cores)
     return result
 
   def get_sorted_tests(self):
