@@ -15,6 +15,9 @@ class RetryableTestCase(unittest.TestCase):
   due to an instability.
   """
 
+  # How many times in a row the current test has failed.
+  num_failed_attempts = 0
+
   def run(self, result=None):
     retries_left = EMTEST_RETRY_COUNT
 
@@ -28,6 +31,7 @@ class RetryableTestCase(unittest.TestCase):
       if len(result.failures) == num_fails and len(result.errors) == num_errors:
         return
 
+      self.num_failed_attempts += 1
       retries_left -= 1
       if retries_left >= 0:
         if len(result.failures) != num_fails:

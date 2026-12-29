@@ -1343,11 +1343,29 @@ window.close = () => {
       <script>reportResultToServer('ok');</script>''')
     # Only count the restart that running out of memory causes.
     with mock.patch('browser_common.restart_browser_every_n_tests', return_value=0), \
+         mock.patch.object(self, 'num_failed_attempts', 0), \
          mock.patch.object(type(self), 'browser_restart', wraps=self.browser_restart) as restart:
       with self.assertRaises(self.failureException):
         self.run_browser('oom.html', '/report_result?ok', extra_tries=0)
       restart.assert_called_once()
     self.run_browser('test.html', '/report_result?ok', extra_tries=0)
+
+  # Test that the browser is restarted if a test has failed repeatedly, in case that
+  # the browser itself is broken.
+  def test_browser_harness_repeated_failure(self):
+    self.add_browser_reporting()
+    create_file('test.html', '''
+      <script src="browser_reporting.js"></script>
+      <script>reportResultToServer('ok');</script>''')
+    with mock.patch('browser_common.restart_browser_every_n_tests', return_value=0), \
+         mock.patch.object(type(self), 'browser_restart', wraps=self.browser_restart) as restart:
+      for num_failed_attempts, num_restarts in ((0, 0), (1, 0), (2, 1)):
+        self.has_opened_page = False
+        with mock.patch.object(self, 'num_failed_attempts', num_failed_attempts):
+          self.run_browser('test.html', '/report_result?ok', extra_tries=0)
+          # The browser is not restarted in the middle of a test.
+          self.run_browser('test.html', '/report_result?ok', extra_tries=0)
+        self.assertEqual(restart.call_count, num_restarts)
 
   # Test that a test is not lost if the browser disconnects while it is waiting for
   # the next test to run.

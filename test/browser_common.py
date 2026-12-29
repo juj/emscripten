@@ -1341,6 +1341,12 @@ class BrowserCore(RunnerCore):
     if restart_every and BrowserCore.num_tests_ran >= restart_every and not self.has_opened_page:
       logger.warning(f'[EMTEST_RESTART_BROWSER_EVERY_N_TESTS={restart_every} workaround: restarting browser]')
       self.browser_restart()
+    elif self.num_failed_attempts >= 2 and not self.has_opened_page:
+      # The browser itself may be broken. E.g. Firefox on Linux tests the graphics driver
+      # when it starts. If that fails (seen when the system is busy), Firefox does not
+      # support WebGL until it is restarted.
+      logger.info('The test has failed repeatedly, trying again in a new browser.')
+      self.browser_restart()
     BrowserCore.num_tests_ran += 1
     self.has_opened_page = True
 
