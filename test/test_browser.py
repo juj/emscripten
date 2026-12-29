@@ -1341,7 +1341,9 @@ window.close = () => {
     create_file('test.html', '''
       <script src="browser_reporting.js"></script>
       <script>reportResultToServer('ok');</script>''')
-    with mock.patch.object(type(self), 'browser_restart', wraps=self.browser_restart) as restart:
+    # Only count the restart that running out of memory causes.
+    with mock.patch('browser_common.restart_browser_every_n_tests', return_value=0), \
+         mock.patch.object(type(self), 'browser_restart', wraps=self.browser_restart) as restart:
       with self.assertRaises(self.failureException):
         self.run_browser('oom.html', '/report_result?ok', extra_tries=0)
       restart.assert_called_once()
