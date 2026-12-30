@@ -201,6 +201,10 @@ class sanity(RunnerCore):
     # cannot accidentally succeed by virtue of locating tools in PATH.
     env = os.environ.copy()
     env['PATH'] = path_without_tool(env['PATH'], 'clang')
+    # Use an empty home directory, in case that the user has a ~/.emscripten file.
+    os.mkdir('home')
+    home = {'HOME': os.path.abspath('home'), 'USERPROFILE': os.path.abspath('home')}
+    env.update(home)
 
     default_config = path_from_root('.emscripten')
     output = self.do([EMCC, '-v'], env=env)
@@ -216,7 +220,7 @@ class sanity(RunnerCore):
     make_new_executable('wasm-ld')
     make_new_executable('node')
 
-    with env_modify({'PATH': temp_bin + os.pathsep + os.environ['PATH']}):
+    with env_modify({'PATH': temp_bin + os.pathsep + os.environ['PATH'], **home}):
       output = self.do([EMCC, '--generate-config'])
 
     config_data = utils.read_file(default_config)
