@@ -49,6 +49,11 @@ void iter() {
   float testPitch;
 
   alGetSourcei(source, AL_BUFFERS_PROCESSED, &buffersProcessed);
+  alGetSourcei(source, AL_BUFFERS_QUEUED, &buffersQueued);
+
+  // If this function is not called for a while, e.g. because the system is busy,
+  // the source plays all of its buffers and then stops.
+  int underrun = buffersProcessed == buffersQueued;
 
   while (offset < size && buffersProcessed--) {
     // unqueue the old buffer and validate the queue length
@@ -76,9 +81,15 @@ void iter() {
 
     // make sure it's still playing
     alGetSourcei(source, AL_SOURCE_STATE, &state);
-    assert(state == AL_PLAYING);
+    assert(state == (underrun ? AL_STOPPED : AL_PLAYING));
 
     offset += len;
+  }
+
+  if (underrun) {
+    alSourcePlay(source);
+    alGetSourcei(source, AL_SOURCE_STATE, &state);
+    assert(state == AL_PLAYING);
   }
 
 #ifdef TEST_ANIMATED_PITCH
