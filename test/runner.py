@@ -44,6 +44,11 @@ sys.path.insert(0, __rootpath__)
 # Let config.py know to parse test config settings
 os.environ['_EM_TEST_RUNNER'] = '1'
 
+# Do this before importing anything that may keep a reference to sys.stdout or sys.stderr.
+import blocking_stdio
+
+blocking_stdio.init()
+
 import browser_common
 import common
 import jsrun
