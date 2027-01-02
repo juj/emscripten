@@ -11,6 +11,7 @@ import socket
 import struct
 import subprocess
 import time
+import unittest
 import zlib
 from functools import wraps
 from http.server import (
@@ -1330,6 +1331,20 @@ window.close = () => {
            mock.patch('browser_common.restart_browser_every_n_tests', return_value=0):
         self.run_browser('test.html', '/report_result?ok')
     self.assertContained('The browser did not load the test harness page', '\n'.join(logs.output))
+
+  # Verify that the remaining tests are skipped if the browser does not start at all.
+  def test_browser_harness_does_not_start(self):
+    self.addCleanup(setattr, BrowserCore, 'browser_start_failure', None)
+    with mock.patch.object(type(self), 'wait_for_harness', return_value=False) as wait_for_harness, \
+         mock.patch('browser_common.restart_browser_every_n_tests', return_value=0), \
+         mock.patch.object(self, 'num_failed_attempts', 0):
+      for _ in range(2):
+        with self.assertRaisesRegex(self.failureException, 'The browser does not start'):
+          self.run_browser('test.html', '/report_result?ok')
+      with mock.patch.object(self, 'id', return_value='another_test'):
+        with self.assertRaisesRegex(unittest.SkipTest, 'the browser does not start'):
+          self.run_browser('test.html', '/report_result?ok')
+      wait_for_harness.assert_called_once()
 
   # Test that the browser is restarted if a test runs out of memory, so that the
   # next attempt does not fail because of memory that has not been freed.

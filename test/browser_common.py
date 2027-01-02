@@ -1092,6 +1092,8 @@ class BrowserCore(RunnerCore):
   BROWSER_LAUNCH_TIMEOUT = 30
 
   unresponsive_tests = 0
+  # The test that found out that the browser does not start at all, if any.
+  browser_start_failure = None
   num_tests_ran = 0
   # The contents of report_result.o for each set of flags that it was built with.
   report_result_objects: dict[tuple[str, ...], bytes] = {}
@@ -1135,6 +1137,9 @@ class BrowserCore(RunnerCore):
   def wait_for_harness(cls):
     """Wait until the browser has loaded the test harness page.
 
+    Returns False if the browser does not start at all, e.g. because the desktop
+    session has crashed.
+
     Browsers occasionally launch without ever loading the page that they were
     given on the command line (seen with Chrome 123 on Windows when the system is
     busy). Open the page again if that happens, or otherwise the next test would
@@ -1143,7 +1148,9 @@ class BrowserCore(RunnerCore):
     # Wait longer after each attempt, in case that the system is just slow.
     for attempt in range(3):
       if cls.harness_loaded.wait(cls.BROWSER_LAUNCH_TIMEOUT * 2 ** attempt):
-        return
+        return True
+      if attempt == 2 and not any(is_process_running(proc) for proc in cls.browser_procs):
+        return False
       # Only warn if opening the page again did not help either.
       log = logger.warning if attempt else logger.info
       log('The browser did not load the test harness page, opening it again.')
@@ -1155,6 +1162,7 @@ class BrowserCore(RunnerCore):
         subprocess.Popen(cls.browser_args + get_browser_config().open_url_args(url))
       else:
         cls.browser_restart()
+    return True
 
   @staticmethod
   def get_launch_env(config):
@@ -1333,6 +1341,10 @@ class BrowserCore(RunnerCore):
       self.skipTest('skipping test execution: ' + self.skip_exec)
     if BrowserCore.unresponsive_tests >= BrowserCore.MAX_UNRESPONSIVE_TESTS:
       self.skipTest('too many unresponsive tests, skipping remaining tests')
+    if BrowserCore.browser_start_failure == self.id():
+      self.fail('The browser does not start')
+    elif BrowserCore.browser_start_failure:
+      self.skipTest('the browser does not start, skipping remaining tests')
 
     # Restarting the browser deletes its data directory, so only do it between
     # tests. Tests that open several pages may store data in one page and expect to
@@ -1350,7 +1362,11 @@ class BrowserCore(RunnerCore):
     BrowserCore.num_tests_ran += 1
     self.has_opened_page = True
 
-    self.wait_for_harness()
+    if not self.wait_for_harness():
+      # Do not wait for the browser again in the remaining tests. Only this test fails,
+      # also if it is tried again.
+      BrowserCore.browser_start_failure = self.id()
+      self.fail('The browser does not start')
     self.assert_out_queue_empty('previous test')
     if common.EMTEST_VERBOSE:
       print('[browser launch:', html_file, ']')
